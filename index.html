@@ -1,0 +1,2973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SharpSurgeon by Non Nocere | DICOM-to-VR Bio-Skills Pilot & WHX Dubai Showcase</title>
+  <meta name="description" content="Turn real patient CT and DICOM scans into a portable VR surgical lab on standalone Meta Quest headsets. Built for Orthopaedic, Trauma, and Spine MedTech teams." />
+
+  <!-- Fonts: Geometric humanist match to Non Nocere's Ofelia Text + surgical mono for clinical data -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Phosphor Icons (Single consistent icon family) -->
+  <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+
+  <style>
+    :root {
+      /* Authentic Non Nocere Brand Palette (extracted from nonnocere.de) */
+      --nn-bg: #002225;
+      --nn-bg-deep: #001719;
+      --nn-surface: #002e32;
+      --nn-surface-elevated: #043b40;
+      --nn-surface-highlight: #07474d;
+      --nn-accent: #18b8b8;
+      --nn-accent-hover: #29cccc;
+      --nn-accent-deep: #049999;
+      --nn-mint: #bbe4e0;
+
+      /* High-legibility WCAG AA/AAA Text Hierarchy */
+      --nn-ink: #f4fbfb;
+      --nn-ink-secondary: #cde4e3;
+      --nn-ink-muted: #9bc0c0;
+      --nn-ink-dark: #001d20;
+
+      /* Machined Double-Bezel Tokens & Radii Lock */
+      --nn-shell-bg: rgba(187, 228, 224, 0.035);
+      --nn-shell-border: rgba(187, 228, 224, 0.13);
+      --nn-core-border: rgba(187, 228, 224, 0.18);
+      --nn-border-strong: rgba(24, 184, 184, 0.45);
+      --nn-inner-shine: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --nn-shadow-ambient: 0 24px 60px rgba(0, 12, 14, 0.52);
+
+      --radius-shell: 20px;
+      --radius-core: 14px;
+      --radius-input: 10px;
+      --radius-pill: 999px;
+
+      /* Typography */
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+      /* Fluid Physics Curve */
+      --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--nn-bg);
+      color: var(--nn-ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-x: clip;
+    }
+
+    body {
+      background-color: var(--nn-bg);
+      color: var(--nn-ink);
+      line-height: 1.62;
+      font-size: 16px;
+      overflow-x: clip;
+      position: relative;
+    }
+
+    /* Fixed GPU-safe subtle tactile grain overlay (zero scroll repaint cost) */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      pointer-events: none;
+      opacity: 0.025;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.7) 1px, transparent 0);
+      background-size: 24px 24px;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Double-Bezel (Doppelrand) Hardware Enclosure */
+    .bezel-shell {
+      background: var(--nn-shell-bg);
+      border: 1px solid var(--nn-shell-border);
+      padding: 6px;
+      border-radius: var(--radius-shell);
+      box-shadow: var(--nn-shadow-ambient);
+    }
+
+    .bezel-core {
+      background: var(--nn-surface);
+      border: 1px solid var(--nn-core-border);
+      border-radius: var(--radius-core);
+      box-shadow: var(--nn-inner-shine);
+      overflow: hidden;
+      height: 100%;
+    }
+
+    /* Scroll Reveal Choreography (transform + opacity only) */
+    @media (prefers-reduced-motion: no-preference) {
+      .reveal {
+        opacity: 0;
+        transform: translateY(20px);
+        transition: opacity 650ms var(--ease-fluid), transform 650ms var(--ease-fluid);
+      }
+      .reveal.in-view {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ============================================================
+       1. TOP ANNOUNCEMENT BAR
+       ============================================================ */
+    .announcement-bar {
+      background: var(--nn-bg-deep);
+      border-bottom: 1px solid var(--nn-shell-border);
+      font-size: 13.5px;
+      color: var(--nn-ink-secondary);
+    }
+
+    .announcement-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 42px;
+      padding: 8px 0;
+    }
+
+    .announcement-copy {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .live-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-pill);
+      background: var(--nn-accent);
+      box-shadow: 0 0 0 3px rgba(24, 184, 184, 0.2);
+      flex-shrink: 0;
+    }
+
+    .announcement-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--nn-accent);
+      font-weight: 600;
+      border-bottom: 1px solid rgba(24, 184, 184, 0.5);
+      padding-bottom: 1px;
+      white-space: nowrap;
+      transition: color 180ms var(--ease-fluid), border-color 180ms var(--ease-fluid);
+    }
+
+    .announcement-cta:hover {
+      color: var(--nn-mint);
+      border-color: var(--nn-mint);
+    }
+
+    .icon-close-btn {
+      background: transparent;
+      border: none;
+      color: var(--nn-ink-muted);
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 160ms var(--ease-fluid), background 160ms var(--ease-fluid);
+    }
+
+    .icon-close-btn:hover {
+      color: var(--nn-ink);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    /* ============================================================
+       2. FLOATING STICKY ISLAND HEADER (<= 72px height, 1 line)
+       ============================================================ */
+    .header-wrap {
+      position: sticky;
+      top: 10px;
+      z-index: 40;
+      padding: 10px 0 0;
+    }
+
+    .nav-island {
+      height: 66px;
+      background: rgba(0, 28, 31, 0.86);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--nn-core-border);
+      border-radius: var(--radius-pill);
+      box-shadow: 0 14px 36px rgba(0, 10, 12, 0.42), var(--nn-inner-shine);
+      padding: 0 12px 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .brand-logo {
+      height: 34px;
+      width: auto;
+    }
+
+    .brand-sep {
+      width: 1px;
+      height: 20px;
+      background: var(--nn-core-border);
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--nn-mint);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 26px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--nn-ink-secondary);
+      white-space: nowrap;
+      transition: color 180ms var(--ease-fluid);
+    }
+
+    .nav-links a:hover {
+      color: var(--nn-accent);
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .lang-pill {
+      display: inline-flex;
+      background: var(--nn-bg-deep);
+      border: 1px solid var(--nn-shell-border);
+      border-radius: var(--radius-pill);
+      padding: 3px;
+    }
+
+    .lang-btn {
+      background: transparent;
+      border: none;
+      color: var(--nn-ink-muted);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: background 180ms var(--ease-fluid), color 180ms var(--ease-fluid);
+    }
+
+    .lang-btn.active {
+      background: var(--nn-surface-highlight);
+      color: var(--nn-ink);
+    }
+
+    /* ============================================================
+       BUTTON SYSTEM ("Button-in-Button" Pill + High Contrast AA+)
+       ============================================================ */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 14.5px;
+      font-weight: 700;
+      line-height: 1;
+      border-radius: var(--radius-pill);
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 180ms var(--ease-fluid), background-color 200ms var(--ease-fluid), border-color 200ms var(--ease-fluid);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Primary Button-in-Button */
+    .btn-primary {
+      background: var(--nn-accent);
+      color: var(--nn-ink-dark);
+      padding: 8px 8px 8px 22px;
+    }
+
+    .btn-primary:hover {
+      background: var(--nn-accent-hover);
+    }
+
+    .btn-icon-circle {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-pill);
+      background: rgba(0, 29, 32, 0.14);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      transition: transform 220ms var(--ease-fluid), background 220ms var(--ease-fluid);
+    }
+
+    .btn-primary:hover .btn-icon-circle {
+      transform: translate(2px, -1px) scale(1.05);
+      background: rgba(0, 29, 32, 0.22);
+    }
+
+    .btn-nav {
+      padding: 6px 6px 6px 16px;
+      font-size: 13.5px;
+    }
+
+    .btn-nav .btn-icon-circle {
+      width: 28px;
+      height: 28px;
+      font-size: 14px;
+    }
+
+    /* Secondary Button */
+    .btn-secondary {
+      background: var(--nn-surface);
+      color: var(--nn-ink);
+      border-color: var(--nn-core-border);
+      padding: 13px 20px;
+      font-weight: 600;
+    }
+
+    .btn-secondary:hover {
+      background: var(--nn-surface-elevated);
+      border-color: var(--nn-mint);
+    }
+
+    .btn-full {
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .btn-secondary.btn-full {
+      justify-content: center;
+    }
+
+    /* ============================================================
+       3. ASYMMETRIC SPLIT HERO (Fits 100dvh, max 4 text elements)
+       ============================================================ */
+    .hero {
+      padding: 48px 0 68px;
+      background: radial-gradient(circle at 78% 28%, rgba(24, 184, 184, 0.13) 0%, rgba(0, 34, 37, 0) 58%);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+      gap: 48px;
+      align-items: center;
+    }
+
+    .eyebrow-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: var(--radius-pill);
+      background: rgba(24, 184, 184, 0.1);
+      border: 1px solid rgba(24, 184, 184, 0.28);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--nn-mint);
+      margin-bottom: 20px;
+    }
+
+    .hero-title {
+      font-size: clamp(36px, 4.15vw, 54px);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      color: var(--nn-ink);
+      margin-bottom: 18px;
+    }
+
+    .hero-title span {
+      color: var(--nn-accent);
+    }
+
+    .hero-sub {
+      font-size: 17.5px;
+      line-height: 1.56;
+      color: var(--nn-ink-secondary);
+      max-width: 50ch;
+      margin-bottom: 30px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* Hero Media Stage: Clean un-pill-cluttered image + hardware footer bar below */
+    .media-stage {
+      cursor: pointer;
+    }
+
+    .media-photo-wrap {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+      background: var(--nn-bg-deep);
+    }
+
+    .media-photo-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 520ms var(--ease-fluid);
+    }
+
+    .media-stage:hover .media-photo-wrap img {
+      transform: scale(1.03);
+    }
+
+    .play-orb {
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 68px;
+      height: 68px;
+      border-radius: var(--radius-pill);
+      background: rgba(24, 184, 184, 0.94);
+      color: var(--nn-ink-dark);
+      border: 4px solid rgba(0, 24, 26, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      box-shadow: 0 14px 34px rgba(0, 12, 14, 0.55);
+      transition: transform 240ms var(--ease-fluid), background 200ms var(--ease-fluid);
+    }
+
+    .media-stage:hover .play-orb {
+      transform: scale(1.08);
+      background: var(--nn-accent-hover);
+    }
+
+    .media-caption-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 15px 20px;
+      background: var(--nn-bg-deep);
+      border-top: 1px solid var(--nn-shell-border);
+    }
+
+    .media-caption-main strong {
+      display: block;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--nn-ink);
+    }
+
+    .media-caption-main span {
+      font-size: 12.5px;
+      color: var(--nn-ink-muted);
+    }
+
+    .media-duration {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--nn-accent);
+      background: rgba(24, 184, 184, 0.1);
+      border: 1px solid rgba(24, 184, 184, 0.25);
+      padding: 5px 10px;
+      border-radius: var(--radius-pill);
+      flex-shrink: 0;
+    }
+
+    /* ============================================================
+       4. CLINICAL METRICS TYPOGRAPHIC LEDGER (Hairlines, no boxes)
+       ============================================================ */
+    .ledger-section {
+      background: var(--nn-bg-deep);
+      border-top: 1px solid var(--nn-shell-border);
+      border-bottom: 1px solid var(--nn-shell-border);
+      padding: 40px 0;
+    }
+
+    .ledger-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0;
+    }
+
+    .ledger-item {
+      padding: 8px 32px 8px 0;
+    }
+
+    .ledger-item + .ledger-item {
+      padding-left: 32px;
+      border-left: 1px solid var(--nn-shell-border);
+    }
+
+    .ledger-stat {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: clamp(24px, 2.5vw, 32px);
+      font-weight: 700;
+      color: var(--nn-accent);
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .ledger-stat i {
+      font-size: 20px;
+      color: var(--nn-mint);
+    }
+
+    .ledger-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--nn-ink);
+      margin-bottom: 4px;
+    }
+
+    .ledger-cite {
+      font-size: 13px;
+      color: var(--nn-ink-muted);
+    }
+
+    /* ============================================================
+       5. ASYMMETRIC 4-CELL WORKFLOW BENTO (7/5 + 5/7 rhythm)
+       ============================================================ */
+    .workflow-section {
+      padding: 96px 0;
+      border-bottom: 1px solid var(--nn-shell-border);
+    }
+
+    .section-header {
+      margin-bottom: 44px;
+      max-width: 68ch;
+    }
+
+    .section-title {
+      font-size: clamp(28px, 3.1vw, 40px);
+      font-weight: 800;
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+      color: var(--nn-ink);
+      margin-bottom: 12px;
+    }
+
+    .section-sub {
+      font-size: 16.5px;
+      line-height: 1.6;
+      color: var(--nn-ink-secondary);
+    }
+
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 20px;
+    }
+
+    .bento-span-7 {
+      grid-column: span 7;
+    }
+
+    .bento-span-5 {
+      grid-column: span 5;
+    }
+
+    .hero-grid > *,
+    .bento-grid > *,
+    .kol-asymmetric > *,
+    .pkg-asymmetric > *,
+    .roi-core > *,
+    .conversion-grid > * {
+      min-width: 0;
+    }
+
+    .bento-media-card {
+      display: grid;
+      grid-template-rows: 256px 1fr;
+    }
+
+    .bento-img-frame {
+      overflow: hidden;
+      background: #012126;
+      border-bottom: 1px solid var(--nn-shell-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .bento-img-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 520ms var(--ease-fluid);
+    }
+
+    .bento-img-frame img.img-contain-anatomical {
+      object-fit: contain;
+      padding: 8px;
+    }
+
+    .bezel-shell:hover .bento-img-frame img {
+      transform: scale(1.03);
+    }
+
+    .bento-body {
+      padding: 26px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .bento-body-tall {
+      padding: 30px 28px;
+      background: linear-gradient(165deg, var(--nn-surface-elevated) 0%, var(--nn-surface) 100%);
+    }
+
+    .bento-icon-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: rgba(24, 184, 184, 0.12);
+      border: 1px solid rgba(24, 184, 184, 0.28);
+      color: var(--nn-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 21px;
+      margin-bottom: 16px;
+    }
+
+    .bento-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--nn-ink);
+      margin-bottom: 8px;
+      letter-spacing: -0.015em;
+    }
+
+    .bento-copy {
+      font-size: 15px;
+      color: var(--nn-ink-secondary);
+      line-height: 1.58;
+    }
+
+    .bento-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .chip {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--nn-mint);
+      background: rgba(0, 23, 25, 0.65);
+      border: 1px solid var(--nn-shell-border);
+      padding: 5px 10px;
+      border-radius: 6px;
+    }
+
+    /* ============================================================
+       6. EDITORIAL ASYMMETRIC KOL ENDORSEMENTS (1 Featured + 2 Stacked)
+       ============================================================ */
+    .kol-section {
+      padding: 92px 0;
+      background: var(--nn-bg-deep);
+      border-bottom: 1px solid var(--nn-shell-border);
+    }
+
+    .kol-asymmetric {
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .kol-featured-core {
+      padding: 38px 36px;
+      background: linear-gradient(160deg, #053e43 0%, #002b2f 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 28px;
+    }
+
+    .kol-featured-quote {
+      font-size: clamp(19px, 2vw, 23px);
+      font-weight: 600;
+      line-height: 1.48;
+      color: var(--nn-ink);
+      letter-spacing: -0.015em;
+    }
+
+    .kol-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .kol-compact-core {
+      padding: 26px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .kol-compact-quote {
+      font-size: 15px;
+      line-height: 1.58;
+      color: var(--nn-ink-secondary);
+    }
+
+    .kol-person {
+      padding-top: 16px;
+      border-top: 1px solid var(--nn-shell-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .kol-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--nn-ink);
+    }
+
+    .kol-role {
+      font-size: 13px;
+      color: var(--nn-mint);
+      margin-top: 2px;
+    }
+
+    .collaborator-strip {
+      margin-top: 28px;
+      padding-top: 22px;
+      border-top: 1px solid var(--nn-shell-border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px 28px;
+      font-size: 13.5px;
+      color: var(--nn-ink-muted);
+    }
+
+    .collaborator-names {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 28px;
+      color: var(--nn-ink-secondary);
+      font-weight: 600;
+    }
+
+    /* ============================================================
+       7. FIXED-PRICE PACKAGES + INTERACTIVE ROI CALCULATOR
+       ============================================================ */
+    .packages-section {
+      padding: 96px 0;
+      border-bottom: 1px solid var(--nn-shell-border);
+    }
+
+    .pkg-asymmetric {
+      display: grid;
+      grid-template-columns: 0.95fr 1.16fr 0.95fr;
+      gap: 20px;
+      align-items: stretch;
+      margin-bottom: 32px;
+    }
+
+    .pkg-core {
+      padding: 30px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 26px;
+    }
+
+    .pkg-featured-shell {
+      background: rgba(24, 184, 184, 0.12);
+      border-color: var(--nn-border-strong);
+    }
+
+    .pkg-featured-shell .pkg-core {
+      background: linear-gradient(180deg, #064449 0%, #002e32 100%);
+      border-color: var(--nn-border-strong);
+    }
+
+    .pkg-badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      background: rgba(24, 184, 184, 0.14);
+      color: var(--nn-mint);
+      border: 1px solid rgba(24, 184, 184, 0.28);
+      margin-bottom: 16px;
+    }
+
+    .pkg-featured-shell .pkg-badge {
+      background: var(--nn-accent);
+      color: var(--nn-ink-dark);
+      border-color: var(--nn-accent);
+    }
+
+    .pkg-title {
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--nn-ink);
+      margin-bottom: 8px;
+      letter-spacing: -0.015em;
+    }
+
+    .pkg-price {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--nn-ink);
+      margin-bottom: 4px;
+    }
+
+    .pkg-terms {
+      font-size: 12.5px;
+      color: var(--nn-mint);
+      margin-bottom: 16px;
+    }
+
+    .pkg-summary {
+      font-size: 14.5px;
+      color: var(--nn-ink-secondary);
+      margin-bottom: 20px;
+      line-height: 1.55;
+    }
+
+    .pkg-features {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .pkg-features li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14px;
+      color: var(--nn-ink-secondary);
+      line-height: 1.48;
+    }
+
+    .pkg-features i {
+      color: var(--nn-accent);
+      font-size: 18px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    /* Interactive Workshop & Travel Savings Calculator */
+    .roi-core {
+      padding: 30px 32px;
+      background: var(--nn-bg-deep);
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 36px;
+      align-items: center;
+    }
+
+    .roi-head h3 {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--nn-ink);
+      margin-bottom: 6px;
+    }
+
+    .roi-head p {
+      font-size: 14px;
+      color: var(--nn-ink-muted);
+      margin-bottom: 22px;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .slider-label-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--nn-ink-secondary);
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--nn-accent);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: var(--nn-surface-elevated);
+      border-radius: var(--radius-pill);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: var(--radius-pill);
+      background: var(--nn-accent);
+      border: 3px solid var(--nn-bg-deep);
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .roi-output {
+      background: var(--nn-surface);
+      border: 1px solid var(--nn-core-border);
+      border-radius: var(--radius-core);
+      padding: 24px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .roi-numbers {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--nn-shell-border);
+    }
+
+    .roi-stat-label {
+      font-size: 12px;
+      color: var(--nn-ink-muted);
+      margin-bottom: 4px;
+    }
+
+    .roi-stat-num {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--nn-ink);
+    }
+
+    .roi-stat-num.highlight {
+      color: var(--nn-accent);
+    }
+
+    .roi-payback-line {
+      font-size: 13.5px;
+      color: var(--nn-ink-secondary);
+      line-height: 1.5;
+    }
+
+    /* ============================================================
+       8. CONVERSION CORE: 4-FIELD FORM + LIVE WALKTHROUGH & BRIEF
+       ============================================================ */
+    .conversion-section {
+      padding: 96px 0;
+      background: radial-gradient(circle at 18% 72%, rgba(24, 184, 184, 0.11) 0%, rgba(0, 34, 37, 0) 56%);
+    }
+
+    .conversion-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    .form-core {
+      padding: 36px 34px;
+    }
+
+    .sla-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      background: rgba(24, 184, 184, 0.09);
+      border: 1px solid rgba(24, 184, 184, 0.24);
+      border-radius: var(--radius-input);
+      font-size: 13.5px;
+      color: var(--nn-mint);
+      margin: 14px 0 26px;
+      line-height: 1.48;
+    }
+
+    .sla-banner i {
+      font-size: 18px;
+      color: var(--nn-accent);
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .form-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .field-label {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--nn-ink);
+    }
+
+    .field-control {
+      width: 100%;
+      background: var(--nn-bg-deep);
+      color: var(--nn-ink);
+      border: 1px solid var(--nn-core-border);
+      border-radius: var(--radius-input);
+      padding: 13px 15px;
+      font-size: 15px;
+      line-height: 1.4;
+      transition: border-color 180ms var(--ease-fluid), box-shadow 180ms var(--ease-fluid);
+    }
+
+    .field-control::placeholder {
+      color: var(--nn-ink-muted);
+      opacity: 0.72;
+    }
+
+    .field-control:focus {
+      outline: none;
+      border-color: var(--nn-accent);
+      box-shadow: 0 0 0 3px rgba(24, 184, 184, 0.2);
+    }
+
+    .field-control.invalid {
+      border-color: #f87171;
+    }
+
+    .field-error {
+      font-size: 12.5px;
+      color: #fca5a5;
+      display: none;
+    }
+
+    .field-error.visible {
+      display: block;
+    }
+
+    .optional-toggle {
+      background: transparent;
+      border: none;
+      color: var(--nn-mint);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      align-self: flex-start;
+      padding: 2px 0;
+    }
+
+    .optional-toggle:hover {
+      color: var(--nn-accent);
+    }
+
+    .optional-drawer {
+      display: none;
+    }
+
+    .optional-drawer.open {
+      display: flex;
+    }
+
+    .privacy-note {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--nn-ink-muted);
+      margin-top: 4px;
+    }
+
+    .success-state {
+      display: none;
+      background: var(--nn-bg-deep);
+      border: 1px solid var(--nn-border-strong);
+      border-radius: var(--radius-core);
+      padding: 28px;
+    }
+
+    .success-state.visible {
+      display: block;
+    }
+
+    .success-state h3 {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--nn-ink);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .success-state p {
+      font-size: 14.5px;
+      color: var(--nn-ink-secondary);
+      margin-bottom: 20px;
+    }
+
+    /* Right Column Cards */
+    .side-column {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .side-card-core {
+      padding: 26px 28px;
+    }
+
+    .side-card-core h3 {
+      font-size: 18.5px;
+      font-weight: 800;
+      color: var(--nn-ink);
+      margin-bottom: 6px;
+    }
+
+    .side-card-core p {
+      font-size: 14px;
+      color: var(--nn-ink-secondary);
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+
+    .slot-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .slot-btn {
+      background: var(--nn-bg-deep);
+      border: 1px solid var(--nn-shell-border);
+      border-radius: var(--radius-input);
+      padding: 11px 13px;
+      text-align: left;
+      color: var(--nn-ink);
+      cursor: pointer;
+      transition: border-color 180ms var(--ease-fluid), background 180ms var(--ease-fluid);
+    }
+
+    .slot-btn:hover,
+    .slot-btn.selected {
+      border-color: var(--nn-accent);
+      background: var(--nn-surface-elevated);
+    }
+
+    .slot-day {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--nn-ink);
+    }
+
+    .slot-tz {
+      display: block;
+      font-size: 11.5px;
+      color: var(--nn-mint);
+      margin-top: 2px;
+    }
+
+    .dwtc-highlight {
+      display: grid;
+      grid-template-columns: 108px 1fr;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .dwtc-img {
+      width: 108px;
+      height: 96px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--nn-core-border);
+    }
+
+    .dwtc-highlight h4 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--nn-ink);
+      margin-bottom: 5px;
+    }
+
+    .dwtc-highlight p {
+      font-size: 13.5px;
+      color: var(--nn-ink-secondary);
+      margin-bottom: 0;
+      line-height: 1.5;
+    }
+
+    .brief-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brief-strip strong {
+      display: block;
+      font-size: 15px;
+      color: var(--nn-ink);
+      margin-bottom: 3px;
+    }
+
+    .brief-strip span {
+      font-size: 13px;
+      color: var(--nn-ink-muted);
+    }
+
+    /* ============================================================
+       9. FOOTER + NON-DIAGNOSTIC REGULATORY SHIELD
+       ============================================================ */
+    .site-footer {
+      background: var(--nn-bg-deep);
+      border-top: 1px solid var(--nn-shell-border);
+      padding: 56px 0 40px;
+    }
+
+    .offices-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 28px;
+      padding-bottom: 36px;
+      border-bottom: 1px solid var(--nn-shell-border);
+    }
+
+    .office-col h4 {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--nn-accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+
+    .office-col p {
+      font-size: 13.5px;
+      color: var(--nn-ink-secondary);
+      line-height: 1.6;
+    }
+
+    .regulatory-shield {
+      margin-top: 28px;
+      padding: 18px 22px;
+      background: rgba(0, 46, 50, 0.5);
+      border: 1px solid var(--nn-shell-border);
+      border-radius: var(--radius-input);
+      font-size: 12.5px;
+      line-height: 1.62;
+      color: var(--nn-ink-muted);
+    }
+
+    .regulatory-shield strong {
+      color: var(--nn-ink-secondary);
+    }
+
+    .footer-meta {
+      margin-top: 26px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 13px;
+      color: var(--nn-ink-muted);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .footer-links a:hover {
+      color: var(--nn-ink);
+    }
+
+    /* ============================================================
+       10. MODALS: 4-STEP WORKFLOW WALKTHROUGH + PRINTABLE 1-PAGE BRIEF
+       ============================================================ */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(0, 14, 16, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 880px;
+      background: var(--nn-surface);
+      border: 1px solid var(--nn-core-border);
+      border-radius: var(--radius-shell);
+      box-shadow: var(--nn-shadow-ambient);
+      overflow: hidden;
+      margin: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 24px;
+      background: var(--nn-bg-deep);
+      border-bottom: 1px solid var(--nn-shell-border);
+    }
+
+    .modal-header h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--nn-ink);
+    }
+
+    .modal-body {
+      padding: 28px;
+    }
+
+    /* Interactive 4-Step Workflow Preview inside Video Modal (real value before Loom URL is pasted) */
+    .walkthrough-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .walkthrough-visual {
+      border-radius: var(--radius-core);
+      overflow: hidden;
+      border: 1px solid var(--nn-core-border);
+      aspect-ratio: 16 / 10;
+      background: var(--nn-bg-deep);
+    }
+
+    .walkthrough-visual img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .step-tabs {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .step-tab {
+      background: var(--nn-bg-deep);
+      border: 1px solid var(--nn-shell-border);
+      border-radius: var(--radius-input);
+      padding: 13px 15px;
+      text-align: left;
+      cursor: pointer;
+      color: var(--nn-ink-secondary);
+      transition: border-color 180ms var(--ease-fluid), background 180ms var(--ease-fluid);
+    }
+
+    .step-tab.active {
+      background: var(--nn-surface-elevated);
+      border-color: var(--nn-accent);
+      color: var(--nn-ink);
+    }
+
+    .step-tab strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 3px;
+      color: var(--nn-ink);
+    }
+
+    .step-tab span {
+      font-size: 12.5px;
+      line-height: 1.45;
+      display: block;
+    }
+
+    /* Printable 1-Page Executive Brief Sheet */
+    .brief-sheet {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .brief-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .brief-block {
+      background: var(--nn-bg-deep);
+      border: 1px solid var(--nn-shell-border);
+      border-radius: var(--radius-input);
+      padding: 16px 18px;
+    }
+
+    .brief-block h4 {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--nn-accent);
+      margin-bottom: 6px;
+    }
+
+    .brief-block p,
+    .brief-block li {
+      font-size: 13px;
+      color: var(--nn-ink-secondary);
+      line-height: 1.55;
+    }
+
+    .brief-block ul {
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* Clean Print Stylesheet so "Print / Save PDF" produces a crisp white A4 sheet */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #briefModal, #briefModal * {
+        visibility: visible;
+      }
+      #briefModal {
+        position: absolute;
+        inset: 0;
+        background: #ffffff !important;
+        padding: 0;
+        display: block !important;
+      }
+      #briefModal .modal-card {
+        max-width: 100%;
+        background: #ffffff !important;
+        color: #111827 !important;
+        border: none;
+        box-shadow: none;
+      }
+      #briefModal .modal-header,
+      #briefModal .brief-block {
+        background: #f8fafc !important;
+        border: 1px solid #cbd5e1 !important;
+        color: #111827 !important;
+      }
+      #briefModal h3, #briefModal h4, #briefModal p, #briefModal li, #briefModal strong {
+        color: #0f172a !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+
+    /* ============================================================
+       RESPONSIVE MOBILE COLLAPSE (< 980px & < 640px)
+       ============================================================ */
+    @media (max-width: 980px) {
+      .hero-grid,
+      .kol-asymmetric,
+      .pkg-asymmetric,
+      .roi-core,
+      .conversion-grid,
+      .walkthrough-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .bento-span-7,
+      .bento-span-5 {
+        grid-column: span 12;
+      }
+
+      .ledger-grid,
+      .offices-grid,
+      .brief-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .ledger-item {
+        padding: 16px 0;
+      }
+
+      .ledger-item + .ledger-item {
+        padding-left: 0;
+        border-left: none;
+        border-top: 1px solid var(--nn-shell-border);
+      }
+
+      .nav-links {
+        display: none;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .container {
+        padding: 0 16px;
+      }
+
+      .hero {
+        padding: 32px 0 48px;
+      }
+
+      .workflow-section,
+      .kol-section,
+      .packages-section,
+      .conversion-section {
+        padding: 64px 0;
+      }
+
+      .brand-sep,
+      .brand-sub {
+        display: none;
+      }
+
+      .brand-logo {
+        height: 26px;
+      }
+
+      .nav-island {
+        height: 58px;
+        padding: 0 8px 0 14px;
+        gap: 8px;
+      }
+
+      .lang-btn {
+        padding: 4px 7px;
+        font-size: 10.5px;
+      }
+
+      .btn-nav {
+        display: none;
+      }
+
+      .hero-title {
+        font-size: 32px;
+      }
+
+      .hero-sub {
+        font-size: 15.5px;
+      }
+
+      .hero-actions .btn {
+        width: 100%;
+      }
+
+      .hero-actions .btn-primary {
+        justify-content: space-between;
+      }
+
+      .form-core,
+      .side-card-core,
+      .roi-core,
+      .kol-featured-core {
+        padding: 24px 20px;
+      }
+
+      .slot-grid,
+      .roi-numbers,
+      .dwtc-highlight {
+        grid-template-columns: 1fr;
+      }
+
+      .dwtc-img {
+        width: 100%;
+        height: 150px;
+      }
+
+      .brief-strip {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. TOP ANNOUNCEMENT BAR -->
+  <div class="announcement-bar" id="announcementBar">
+    <div class="container announcement-inner">
+      <div class="announcement-copy">
+        <span class="live-indicator" aria-hidden="true"></span>
+        <span data-i18n="barText">Exhibiting at WHX Dubai (Jan 25-28, 2027)? Local Quest VR booth setups from our DWTC office, plus 15% off 2026 budget locks until Dec 23.</span>
+        <a href="#scope-form" class="announcement-cta" data-preset="WHX Dubai Booth VR Package (Jan 25-28, 2027)">
+          <span data-i18n="barCta">Reserve a Dubai slot</span>
+          <i class="ph-bold ph-arrow-up-right"></i>
+        </a>
+      </div>
+      <button type="button" class="icon-close-btn" id="closeBar" aria-label="Dismiss announcement">
+        <i class="ph ph-x"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. FLOATING ISLAND NAVIGATION -->
+  <div class="header-wrap">
+    <div class="container">
+      <header class="nav-island">
+        <a href="https://nonnocere.de/" class="brand-link" aria-label="Non Nocere Home">
+          <img
+            src="https://nonnocere.de/wp-content/uploads/2023/07/logo_disi.svg"
+            alt="Non Nocere"
+            class="brand-logo"
+          />
+          <span class="brand-sep" aria-hidden="true"></span>
+          <span class="brand-sub">SHARPSURGEON</span>
+        </a>
+
+        <nav aria-label="Primary">
+          <ul class="nav-links">
+            <li><a href="#workflow" data-i18n="navWorkflow">Workflow</a></li>
+            <li><a href="#clinical-proof" data-i18n="navProof">Clinical Proof</a></li>
+            <li><a href="#packages" data-i18n="navPackages">Packages & ROI</a></li>
+            <li><a href="#whx-dubai" data-i18n="navWhx">WHX Dubai</a></li>
+          </ul>
+        </nav>
+
+        <div class="nav-right">
+          <div class="lang-pill" role="group" aria-label="Language Switcher">
+            <button type="button" class="lang-btn active" data-lang="en">EN</button>
+            <button type="button" class="lang-btn" data-lang="de">DE</button>
+            <button type="button" class="lang-btn" data-lang="tr">TR</button>
+          </div>
+          <a href="#scope-form" class="btn btn-primary btn-nav">
+            <span data-i18n="primaryCta">Request Pilot Scope</span>
+            <span class="btn-icon-circle" aria-hidden="true"><i class="ph-bold ph-arrow-up-right"></i></span>
+          </a>
+        </div>
+      </header>
+    </div>
+  </div>
+
+  <main>
+    <!-- 3. ASYMMETRIC SPLIT HERO (Double-Bezel Media Stage, Clean Image) -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow-pill">
+            <i class="ph-bold ph-cube-transparent"></i>
+            <span data-i18n="heroEyebrow">DICOM-TO-VR BIO-SKILLS LAB</span>
+          </div>
+          <h1 class="hero-title" data-i18n="heroTitle">
+            Turn real patient DICOM scans into a <span>portable VR surgical lab.</span>
+          </h1>
+          <p class="hero-sub" data-i18n="heroSub">
+            Built for orthopaedic, trauma, and spine teams. Deploy standalone Meta Quest rehearsal in days without cadaver freight or specialist travel bottlenecks.
+          </p>
+          <div class="hero-actions">
+            <a href="#scope-form" class="btn btn-primary">
+              <span data-i18n="primaryCta">Request Pilot Scope</span>
+              <span class="btn-icon-circle" aria-hidden="true"><i class="ph-bold ph-arrow-up-right"></i></span>
+            </a>
+            <button type="button" class="btn btn-secondary" id="openWorkflowBtn">
+              <i class="ph-bold ph-play-circle"></i>
+              <span data-i18n="secondaryCta">Explore 4-Step Workflow</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bezel-shell media-stage" id="heroStageCard" role="button" tabindex="0" aria-label="Open interactive SharpSurgeon DICOM to VR workflow">
+          <div class="bezel-core">
+            <div class="media-photo-wrap">
+              <img
+                src="https://nonnocere.de/wp-content/uploads/2023/07/non_slider_03-copy.jpg"
+                alt="Surgeon practicing orthopaedic workflow inside Non Nocere SharpSurgeon standalone VR headset"
+              />
+              <div class="play-orb" aria-hidden="true">
+                <i class="ph-fill ph-play"></i>
+              </div>
+            </div>
+            <div class="media-caption-bar">
+              <div class="media-caption-main">
+                <strong data-i18n="stageTitle">Pelvis, Calcaneus & Spine Rehearsal Walkthrough</strong>
+                <span data-i18n="stageSub">Preview the full CT-to-Quest workflow right in your browser</span>
+              </div>
+              <span class="media-duration" data-i18n="stageBadge">4 STEPS</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. CLINICAL EVIDENCE TYPOGRAPHIC LEDGER -->
+    <section class="ledger-section" id="clinical-proof">
+      <div class="container ledger-grid">
+        <div class="ledger-item">
+          <div class="ledger-stat">
+            <span>30.5%</span>
+            <i class="ph-bold ph-arrow-right" aria-hidden="true"></i>
+            <span>13.9%</span>
+          </div>
+          <div class="ledger-title" data-i18n="m1Title">Resident procedural stress reduced by more than half</div>
+          <div class="ledger-cite" data-i18n="m1Cite">Open Journal of Modern Neurosurgery (2024 spine training study)</div>
+        </div>
+
+        <div class="ledger-item">
+          <div class="ledger-stat">
+            <span>PMC12310088</span>
+          </div>
+          <div class="ledger-title" data-i18n="m2Title">Peer-reviewed orthopaedic trauma XR validation</div>
+          <div class="ledger-cite" data-i18n="m2Cite">Knee Surgery, Sports Traumatology, Arthroscopy (2025)</div>
+        </div>
+
+        <div class="ledger-item">
+          <div class="ledger-stat">
+            <span data-i18n="m3Value">2 Visits</span>
+          </div>
+          <div class="ledger-title" data-i18n="m3Title">Typical pilot payback vs. field specialist travel</div>
+          <div class="ledger-cite" data-i18n="m3Cite">Replaces recurring sawbone shipping, wet-lab rental, and flights</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. ASYMMETRIC 4-CELL SHARPSURGEON WORKFLOW BENTO -->
+    <section class="workflow-section" id="workflow">
+      <div class="container">
+        <div class="section-header reveal">
+          <h2 class="section-title" data-i18n="wfTitle">From raw patient CT scan to repeatable surgical readiness</h2>
+          <p class="section-sub" data-i18n="wfSub">
+            SharpSurgeon bridges the gap between passive 3D viewers and expensive physical cadaver labs, giving MedEd teams and commercial field reps hands-on procedural fluency anywhere.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <!-- Cell 1 (7 cols): Real Patient CT/DICOM Segmentation -->
+          <div class="bezel-shell bento-span-7 reveal">
+            <div class="bezel-core bento-media-card">
+              <div class="bento-img-frame">
+                <img
+                  src="assets/dicom-3d-spine-lab.jpg"
+                  alt="3D reconstructed human lumbar spine and pelvis from CT slices with pedicle screw alignment paths"
+                  class="img-contain-anatomical"
+                  loading="lazy"
+                />
+              </div>
+              <div class="bento-body">
+                <div>
+                  <h3 class="bento-title" data-i18n="b1Title">Patient-specific CT & DICOM reconstruction</h3>
+                  <p class="bento-copy" data-i18n="b1Copy">
+                    Convert real anonymized patient CT datasets into segmented, manipulable 3D bone anatomy with axial slice superposition, millimeter measurement, and paintable landmarks.
+                  </p>
+                </div>
+                <div class="bento-chips">
+                  <span class="chip">DICOM Viewer</span>
+                  <span class="chip">Slice Superposition</span>
+                  <span class="chip">3D Measurement</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cell 2 (5 cols): Trauma & Spine Rehearsal -->
+          <div class="bezel-shell bento-span-5 reveal">
+            <div class="bezel-core bento-body bento-body-tall">
+              <div>
+                <div class="bento-icon-box"><i class="ph-bold ph-bone"></i></div>
+                <h3 class="bento-title" data-i18n="b2Title">Active fracture reduction & spine rehearsal</h3>
+                <p class="bento-copy" data-i18n="b2Copy">
+                  Go beyond passive viewing. Surgeons and sales reps practice fracture fragment reduction, pedicle screw orientation, and step-by-step implant sequences before stepping into an OR.
+                </p>
+              </div>
+              <div class="bento-chips">
+                <span class="chip">Pelvis & Calcaneus</span>
+                <span class="chip">Spine Instrumentation</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cell 3 (5 cols): Multi-User Remote Classroom -->
+          <div class="bezel-shell bento-span-5 reveal">
+            <div class="bezel-core bento-body bento-body-tall">
+              <div>
+                <div class="bento-icon-box"><i class="ph-bold ph-users-three"></i></div>
+                <h3 class="bento-title" data-i18n="b3Title">Live multi-user virtual bio-skills classroom</h3>
+                <p class="bento-copy" data-i18n="b3Copy">
+                  Connect proctors in Berlin, Istanbul, or Toronto with surgical fellows or regional distributor reps inside one shared virtual room with live voice, pointers, and presentation boards.
+                </p>
+              </div>
+              <div class="bento-chips">
+                <span class="chip">Remote Proctoring</span>
+                <span class="chip">Unlimited Trainees (CCU)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cell 4 (7 cols): Carry-On Turnkey Deployment -->
+          <div class="bezel-shell bento-span-7 reveal">
+            <div class="bezel-core bento-media-card">
+              <div class="bento-img-frame">
+                <img
+                  src="assets/portable-quest-case.jpg"
+                  alt="Portable protective flight case holding three standalone wireless VR headsets in custom foam"
+                  loading="lazy"
+                />
+              </div>
+              <div class="bento-body">
+                <div>
+                  <h3 class="bento-title" data-i18n="b4Title">Entire bio-skills lab in one carry-on flight case</h3>
+                  <p class="bento-copy" data-i18n="b4Copy">
+                    Runs natively on standalone Meta Quest 3 and 3S headsets without tethered PCs or base stations. Hand-carry three stations to any congress booth, surgeon dinner, or hospital demo.
+                  </p>
+                </div>
+                <div class="bento-chips">
+                  <span class="chip">Standalone Quest 3 / 3S</span>
+                  <span class="chip">Zero Freight Customs</span>
+                  <span class="chip">15-Min Setup</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. EDITORIAL ASYMMETRIC KOL ENDORSEMENTS -->
+    <section class="kol-section">
+      <div class="container">
+        <div class="section-header reveal">
+          <h2 class="section-title" data-i18n="kolTitle">Trusted by spine and trauma education chairs</h2>
+          <p class="section-sub" data-i18n="kolSub">
+            Built alongside clinical leaders across Germany, Canada, Türkiye, and the United States to ensure surgical realism meets commercial training speed.
+          </p>
+        </div>
+
+        <div class="kol-asymmetric">
+          <!-- Featured Left Endorsement: AO Spine Education Committee Chair -->
+          <div class="bezel-shell reveal">
+            <article class="bezel-core kol-featured-core">
+              <p class="kol-featured-quote">
+                “With location-independent access and real clinical cases, Non Nocere's solution solves core bottlenecks in modern spine and trauma surgeon training.”
+              </p>
+              <div class="kol-person">
+                <div>
+                  <div class="kol-name">Prof. Dr. Emre Acaroğlu</div>
+                  <div class="kol-role">AO Spine Education Committee Chair</div>
+                </div>
+                <i class="ph-duotone ph-seal-check" style="font-size: 32px; color: var(--nn-accent);"></i>
+              </div>
+            </article>
+          </div>
+
+          <!-- Stacked Right Endorsements -->
+          <div class="kol-stack">
+            <div class="bezel-shell reveal">
+              <article class="bezel-core kol-compact-core">
+                <p class="kol-compact-quote">
+                  “Virtual reality will change the way we teach, train, and provide surgical care. Non Nocere has the DNA to provide the VR environments needed for this development.”
+                </p>
+                <div class="kol-person">
+                  <div>
+                    <div class="kol-name">Prof. Dr. Med. Steffen Rosahl</div>
+                    <div class="kol-role">HELIOS Neurosurgical Group, Germany</div>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <div class="bezel-shell reveal">
+              <article class="bezel-core kol-compact-core">
+                <p class="kol-compact-quote">
+                  “By combining visualization tools with real cases and knowledgeable instructors, Non Nocere has created a product of immense value for learners on an ongoing basis.”
+                </p>
+                <div class="kol-person">
+                  <div>
+                    <div class="kol-name">Jeremie Larouche, MD, MSc, FRCSC</div>
+                    <div class="kol-role">Head of Spine Surgery, Sunnybrook Health Sciences Centre</div>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <div class="collaborator-strip reveal">
+          <span data-i18n="collabLabel">Additional clinical & commercial partners:</span>
+          <div class="collaborator-names">
+            <span>NYU Langone Neurosurgery (Dr. Ilya Laufer)</span>
+            <span>Göttingen University Medical School (Dr. Maximilian Reinhold)</span>
+            <span>Globaltech Medical Devices (Mexico)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. FIXED-PRICE ENTRY PACKAGES + INTERACTIVE ROI CALCULATOR -->
+    <section class="packages-section" id="packages">
+      <div class="container">
+        <div class="section-header reveal">
+          <h2 class="section-title" data-i18n="pkgTitle">Fixed-price entry packages under discretionary PO limits</h2>
+          <p class="section-sub" data-i18n="pkgSub">
+            Skip 12-month procurement tenders. Start with a single congress showcase or a 30-day pilot priced per concurrent headset, never per named surgeon seat.
+          </p>
+        </div>
+
+        <div class="pkg-asymmetric">
+          <!-- Tier 1: WHX Dubai / Congress -->
+          <div class="bezel-shell reveal">
+            <article class="bezel-core pkg-core">
+              <div>
+                <span class="pkg-badge" data-i18n="p1Badge">EVENT READY IN 7 DAYS</span>
+                <h3 class="pkg-title" data-i18n="p1Title">WHX Dubai & Congress Showcase</h3>
+                <div class="pkg-price">€4,500 - €8,500</div>
+                <div class="pkg-terms" data-i18n="p1Terms">Single-event PO / 100% upfront</div>
+                <p class="pkg-summary" data-i18n="p1Desc">Turn your congress stand into an interactive trauma or spine lab that holds surgeons for 5+ minutes.</p>
+                <ul class="pkg-features">
+                  <li><i class="ph-bold ph-check-circle"></i><span data-i18n="p1F1">2 to 4 pre-loaded Meta Quest headsets in one carry-on case</span></li>
+                  <li><i class="ph-bold ph-check-circle"></i><span data-i18n="p1F2">1 to 2 trauma/spine DICOM modules + your brand splash screen</span></li>
+                  <li><i class="ph-bold ph-check-circle"></i><span data-i18n="p1F3">Local DWTC office delivery & standby for WHX Dubai (Jan 25-28)</span></li>
+                  <li><i class="ph-bold ph-check-circle"></i><span data-i18n="p1F4">15-minute booth team briefing before doors open</span></li>
+                </ul>
+              </div>
+              <button
+                type="button"
+                class="btn btn-secondary btn-full select-pkg-btn"
+                data-preset="WHX Dubai Booth VR Package (Jan 25-28, 2027)"
+                data-i18n="p1Btn"
+              >
+                Scope Congress Package
+              </button>
+            </article>
+          </div>
+
+          <!-- Tier 2 (Featured): 30-Day Virtual Bio-Skills Pilot -->
+          <div class="bezel-shell pkg-featured-shell reveal">
+            <article class="bezel-core pkg-core">
+              <div>
+                <span class="pkg-badge" data-i18n="p2Badge">RECOMMENDED / 15% OFF UNTIL DEC 23</span>
+                <h3 class="pkg-title" data-i18n="p2Title">30-Day Virtual Bio-Skills Pilot</h3>
+                <div class="pkg-price">€7,500 - €12,000</div>
+                <div class="pkg-terms" data-i18n="p2Terms">Invoice Dec 2026, deploy Q1 2027 / 50-50 split</div>
+                <p class="pkg-summary" data-i18n="p2Desc">Validate SharpSurgeon across your MedEd faculty and field sales team with full pilot credit toward annual rollout.</p>
+                <ul class="pkg-features">
+                  <li><i class="ph-bold ph-check-circle"></i><span data-i18n="p2F1">Up to 5 concurrent headsets, unlimited registered trainees (CCU)</span></li>
+                  <li><i class="ph-bold ph-check-circle"></i><span data-i18n="p2F2">2 validated trauma/spine modules or 1 custom patient DICOM case</span></li>
+                  <li><i class="ph-bold ph-check-circle"></i><span data-i18n="p2F3">Multi-user remote proctor classroom across all geographies</span></li>
+                  <li><i class="ph-bold ph-check-circle"></i><span data-i18n="p2F4">90-min onboarding + executive ROI & competency summary PDF</span></li>
+                </ul>
+              </div>
+              <button
+                type="button"
+                class="btn btn-primary btn-full select-pkg-btn"
+                data-preset="30-Day Virtual Bio-Skills Pilot (Q4 15% Budget Lock)"
+              >
+                <span data-i18n="primaryCta">Request Pilot Scope</span>
+                <span class="btn-icon-circle" aria-hidden="true"><i class="ph-bold ph-arrow-up-right"></i></span>
+              </button>
+            </article>
+          </div>
+
+          <!-- Tier 3: Annual & Regional Distributor -->
+          <div class="bezel-shell reveal">
+            <article class="bezel-core pkg-core">
+              <div>
+                <span class="pkg-badge" data-i18n="p3Badge">OEM & DISTRIBUTOR SCALE</span>
+                <h3 class="pkg-title" data-i18n="p3Title">Annual & Channel License</h3>
+                <div class="pkg-price" data-i18n="p3Price">Custom Quote</div>
+                <div class="pkg-terms" data-i18n="p3Terms">Multi-module library + channel margin</div>
+                <p class="pkg-summary" data-i18n="p3Desc">For MedTech OEMs scaling global launches and regional implant distributors differentiating every hospital visit.</p>
+                <ul class="pkg-features">
+                  <li><i class="ph-bold ph-check-circle"></i><span data-i18n="p3F1">Custom implant instrumentation & ongoing DICOM pipeline</span></li>
+                  <li><i class="ph-bold ph-check-circle"></i><span data-i18n="p3F2">Field rep onboarding curriculum before live OR case support</span></li>
+                  <li><i class="ph-bold ph-check-circle"></i><span data-i18n="p3F3">Distributor revenue-share or regional event-rental rights</span></li>
+                  <li><i class="ph-bold ph-check-circle"></i><span data-i18n="p3F4">Dedicated clinical engineering support (Berlin & Istanbul)</span></li>
+                </ul>
+              </div>
+              <button
+                type="button"
+                class="btn btn-secondary btn-full select-pkg-btn"
+                data-preset="Regional Distributor / Annual Enterprise License"
+                data-i18n="p3Btn"
+              >
+                Scope Annual License
+              </button>
+            </article>
+          </div>
+        </div>
+
+        <!-- Interactive MedEd Workshop & Specialist Travel Payback Calculator -->
+        <div class="bezel-shell reveal">
+          <div class="bezel-core roi-core">
+            <div class="roi-head">
+              <h3 data-i18n="calcTitle">Estimate your annual workshop & specialist travel savings</h3>
+              <p data-i18n="calcSub">
+                Adjust your current sawbone/cadaver workshop volume and field Application Specialist travel days to benchmark pilot payback.
+              </p>
+
+              <div class="slider-group">
+                <div class="slider-row">
+                  <div class="slider-label-line">
+                    <span data-i18n="calcLabelWorkshops">Physical sawbone / cadaver workshops per year</span>
+                    <span class="slider-val" id="workshopValLabel">4 events (€18k avg)</span>
+                  </div>
+                  <input type="range" id="workshopSlider" min="1" max="12" value="4" />
+                </div>
+
+                <div class="slider-row">
+                  <div class="slider-label-line">
+                    <span data-i18n="calcLabelTrips">Field Application Specialist travel days per year</span>
+                    <span class="slider-val" id="tripValLabel">14 days (€1.3k/day)</span>
+                  </div>
+                  <input type="range" id="tripSlider" min="2" max="45" value="14" />
+                </div>
+              </div>
+            </div>
+
+            <div class="roi-output">
+              <div class="roi-numbers">
+                <div>
+                  <div class="roi-stat-label" data-i18n="calcCurrentCost">Est. physical training spend</div>
+                  <div class="roi-stat-num" id="currentSpendOut">€90,200</div>
+                </div>
+                <div>
+                  <div class="roi-stat-label" data-i18n="calcSavings">35% VR shift annual savings</div>
+                  <div class="roi-stat-num highlight" id="annualSavingsOut">€31,570</div>
+                </div>
+              </div>
+              <p class="roi-payback-line" id="paybackNote">
+                A €8,500 pilot pays for itself by shifting just 1 sawbone workshop or 7 specialist travel days to portable VR rehearsal.
+              </p>
+              <button type="button" class="btn btn-secondary btn-full" id="attachRoiBtn">
+                <i class="ph-bold ph-calculator"></i>
+                <span data-i18n="calcAttachBtn">Attach this ROI estimate to my scope request</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. CONVERSION CORE: 4-FIELD FORM + LIVE 15-MIN SCHEDULER & 1-PAGE BRIEF -->
+    <section class="conversion-section" id="scope-form">
+      <div class="container conversion-grid">
+        <!-- Left: 4-Field Low-Friction Scope Form -->
+        <div class="bezel-shell reveal">
+          <div class="bezel-core form-core">
+            <h2 class="section-title" style="font-size: clamp(24px, 2.5vw, 32px);" data-i18n="formTitle">Get your tailored 1-page pilot scope</h2>
+            <div class="sla-banner">
+              <i class="ph-bold ph-clock-countdown"></i>
+              <span data-i18n="formSla">Four fields, zero mandatory phone number. You receive a 1-page fixed quote and module plan within 1 business day. No forced sales calls.</span>
+            </div>
+
+            <form id="pilotScopeForm" novalidate>
+              <div class="form-fields">
+                <div class="field-group">
+                  <label class="field-label" for="fullName" data-i18n="lblName">Full name *</label>
+                  <input
+                    class="field-control"
+                    id="fullName"
+                    name="fullName"
+                    type="text"
+                    autocomplete="name"
+                    placeholder="Dr. Lena Weber"
+                    required
+                  />
+                  <span class="field-error" id="errName" data-i18n="errName">Please enter your full name.</span>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="workEmail" data-i18n="lblEmail">Work email *</label>
+                  <input
+                    class="field-control"
+                    id="workEmail"
+                    name="workEmail"
+                    type="email"
+                    autocomplete="email"
+                    placeholder="l.weber@medtech-company.com"
+                    required
+                  />
+                  <span class="field-error" id="errEmail" data-i18n="errEmail">Please enter a valid work email address.</span>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="company" data-i18n="lblCompany">Company, distributor, or hospital *</label>
+                  <input
+                    class="field-control"
+                    id="company"
+                    name="company"
+                    type="text"
+                    autocomplete="organization"
+                    placeholder="Organization name"
+                    required
+                  />
+                  <span class="field-error" id="errCompany" data-i18n="errCompany">Please enter your organization name.</span>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="packageTrack" data-i18n="lblTrack">Target package or upcoming congress *</label>
+                  <select class="field-control" id="packageTrack" name="packageTrack" required>
+                    <option value="30-Day Virtual Bio-Skills Pilot (Q4 15% Budget Lock)">30-Day Virtual Bio-Skills Pilot (€7.5k-€12k / 15% Q4 Lock)</option>
+                    <option value="WHX Dubai Booth VR Package (Jan 25-28, 2027)">WHX Dubai Booth VR Package (Jan 25-28, 2027)</option>
+                    <option value="AAOS / EFORT 2027 Congress VR Showcase">AAOS / EFORT 2027 Congress VR Showcase</option>
+                    <option value="Regional Distributor / Annual Enterprise License">Regional Distributor / Annual Enterprise License</option>
+                    <option value="Academic Hospital / Residency Pilot">Academic Hospital / Residency Pilot</option>
+                  </select>
+                </div>
+
+                <button type="button" class="optional-toggle" id="toggleNoteBtn">
+                  <i class="ph-bold ph-plus-circle" id="toggleNoteIcon"></i>
+                  <span data-i18n="optToggle">Add target specialty, DICOM case, or event date (optional)</span>
+                </button>
+
+                <div class="field-group optional-drawer" id="optionalDrawer">
+                  <label class="field-label" for="scopeNotes" data-i18n="lblNotes">Optional context</label>
+                  <textarea
+                    class="field-control"
+                    id="scopeNotes"
+                    name="scopeNotes"
+                    rows="3"
+                    placeholder="e.g. Spine pedicle workflow for Q1 rep training, or WHX Dubai Hall S2 stand..."
+                  ></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full" id="submitBtn">
+                  <span data-i18n="primaryCta">Request Pilot Scope</span>
+                  <span class="btn-icon-circle" aria-hidden="true"><i class="ph-bold ph-arrow-up-right"></i></span>
+                </button>
+
+                <div class="privacy-note">
+                  <i class="ph-bold ph-shield-check" style="color: var(--nn-accent);"></i>
+                  <span data-i18n="privacyNote">GDPR-compliant handling by Non Nocere GmbH (Berlin). Never shared with third parties.</span>
+                </div>
+              </div>
+            </form>
+
+            <!-- Post-Submit Confirmation -->
+            <div class="success-state" id="formSuccess" role="status" aria-live="polite">
+              <h3>
+                <i class="ph-fill ph-check-circle" style="color: var(--nn-accent);"></i>
+                <span data-i18n="succTitle">Scope request logged</span>
+              </h3>
+              <p id="successSummary"></p>
+              <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+                <button type="button" class="btn btn-primary btn-nav" id="successOpenBriefBtn">
+                  <span data-i18n="openBriefCta">Read / Print 1-Page Brief</span>
+                  <span class="btn-icon-circle" aria-hidden="true"><i class="ph-bold ph-printer"></i></span>
+                </button>
+                <button type="button" class="btn btn-secondary" style="padding: 10px 16px; font-size: 13px;" id="resetFormBtn" data-i18n="resetBtn">
+                  Submit another request
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Dynamic 15-Min Walkthrough Picker + WHX Dubai DWTC Card + 1-Page Executive Brief -->
+        <div class="side-column">
+          <!-- Card 1: Live 15-Min Walkthrough (Dynamic Upcoming Business Days) -->
+          <div class="bezel-shell reveal">
+            <div class="bezel-core side-card-core">
+              <h3 data-i18n="bookTitle">Prefer a live 15-minute DICOM-to-VR walkthrough?</h3>
+              <p data-i18n="bookSub">
+                Select an upcoming slot to watch our clinical engineering team segment a patient CT scan into standalone Quest rehearsal live.
+              </p>
+              <!-- Note for deployment: swap #slotGrid with inline Cal.com embed once calendar URL is finalized -->
+              <div class="slot-grid" id="slotGrid"></div>
+              <a
+                id="calBookBtn"
+                href="mailto:hello@nonnocere.de?subject=15-Min%20SharpSurgeon%20Live%20Walkthrough"
+                class="btn btn-secondary btn-full"
+              >
+                <i class="ph-bold ph-calendar-check"></i>
+                <span id="calBookLabel">Request Selected 15-Min Slot</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Card 2: WHX Dubai Local DWTC Hub -->
+          <div class="bezel-shell reveal" id="whx-dubai">
+            <div class="bezel-core side-card-core">
+              <div class="dwtc-highlight">
+                <img
+                  src="assets/portable-quest-case.jpg"
+                  alt="Portable Quest VR carry-on kit available at DWTC Dubai"
+                  class="dwtc-img"
+                  loading="lazy"
+                />
+                <div>
+                  <h4 data-i18n="whxTitle">WHX Dubai (Jan 25-28, 2027) Local Hub</h4>
+                  <p data-i18n="whxCopy">
+                    Our UAE entity (Starcamp Global FZE) is located inside DWTC The Offices One, Office 01.03. Book a 15-minute headset drop-off at your stand or visit our office steps from the halls.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3: Instant 1-Page Printable Executive Brief -->
+          <div class="bezel-shell reveal">
+            <div class="bezel-core side-card-core">
+              <div class="brief-strip">
+                <div>
+                  <strong data-i18n="briefTitle">1-Page Executive Pilot Brief</strong>
+                  <span data-i18n="briefSub">Modules, clinical citations, PO pricing, and 14-day deployment plan for internal budget approval.</span>
+                </div>
+                <button type="button" class="btn btn-secondary" style="padding: 11px 16px; font-size: 13.5px;" id="openBriefModalBtn">
+                  <i class="ph-bold ph-file-text"></i>
+                  <span data-i18n="briefBtn">View & Print PDF</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 9. FOOTER + REGULATORY NON-DIAGNOSTIC SHIELD -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="offices-grid">
+        <div class="office-col">
+          <h4>BERLIN HQ (DACH & EU)</h4>
+          <p>
+            Non Nocere GmbH<br />
+            Mehringdamm 61, 10961 Berlin, Germany<br />
+            hello@nonnocere.de / +49 151 4250 7072
+          </p>
+        </div>
+        <div class="office-col">
+          <h4>DUBAI HUB (WHX & MENA)</h4>
+          <p>
+            Starcamp Global FZE<br />
+            DWTC The Offices One, Office 01.03<br />
+            Dubai, United Arab Emirates
+          </p>
+        </div>
+        <div class="office-col">
+          <h4>ISTANBUL (CLINICAL R&D)</h4>
+          <p>
+            Yıldız Teknoloji Geliştirme Bölgesi Teknopark<br />
+            A1 Blok No:151/1C/B34, 34220 Esenler, Istanbul<br />
+            +90 543 207 59 39
+          </p>
+        </div>
+      </div>
+
+      <div class="regulatory-shield">
+        <strong data-i18n="regHeading">Regulatory & Intended Use Notice:</strong>
+        <span data-i18n="regBody">SharpSurgeon is a non-diagnostic surgical education, procedural rehearsal, and anatomical visualization platform intended strictly for medical training, commercial product education, and research. It is not a certified clinical medical device under EU MDR or US FDA regulations and must not be used for patient diagnosis, treatment decisions, or intra-operative navigation.</span>
+      </div>
+
+      <div class="footer-meta">
+        <span>© 2026 Non Nocere GmbH. All rights reserved.</span>
+        <div class="footer-links">
+          <a href="https://nonnocere.de/privacy-policy">Privacy Policy</a>
+          <a href="https://nonnocere.de/imprint">Imprint</a>
+          <a href="https://nonnocere.de/terms-conditions">Terms & Conditions</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL 1: INTERACTIVE 4-STEP WORKFLOW WALKTHROUGH (Zero dead placeholder, instant buyer value) -->
+  <div class="modal-backdrop" id="workflowModal" role="dialog" aria-modal="true" aria-labelledby="wfModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="wfModalTitle">SharpSurgeon / 4-Step DICOM-to-VR Rehearsal Workflow</h3>
+        <button type="button" class="icon-close-btn" id="closeWfModal" aria-label="Close modal">
+          <i class="ph-bold ph-x"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <!-- Deployment note: if a 60s Loom/MP4 video URL is available, embed <video> or <iframe> inside .walkthrough-visual -->
+        <div class="walkthrough-grid">
+          <div class="walkthrough-visual">
+            <img
+              id="wfStepImg"
+              src="assets/dicom-3d-spine-lab.jpg"
+              alt="SharpSurgeon workflow stage preview"
+            />
+          </div>
+          <div class="step-tabs" id="wfStepTabs">
+            <button
+              type="button"
+              class="step-tab active"
+              data-img="assets/dicom-3d-spine-lab.jpg"
+            >
+              <strong>1. Anonymized CT / DICOM Ingestion</strong>
+              <span>Import real fracture or spine CT series into segmented 3D bone volumes with axial/sagittal slice alignment.</span>
+            </button>
+            <button
+              type="button"
+              class="step-tab"
+              data-img="https://nonnocere.de/wp-content/uploads/2023/07/non_slider_03-copy.jpg"
+            >
+              <strong>2. Standalone Quest Procedural Rehearsal</strong>
+              <span>Surgeons and field reps rehearse fracture reduction, screw trajectories, and implant steps without tethered PCs.</span>
+            </button>
+            <button
+              type="button"
+              class="step-tab"
+              data-img="assets/portable-quest-case.jpg"
+            >
+              <strong>3. Carry-On Booth or Multi-Site Rollout</strong>
+              <span>Deploy 2 to 5 headsets in a single flight case for congress stands, regional distributor demos, or remote classrooms.</span>
+            </button>
+            <div style="padding-top: 6px;">
+              <a href="#scope-form" class="btn btn-primary btn-full" id="wfModalCta">
+                <span data-i18n="primaryCta">Request Pilot Scope</span>
+                <span class="btn-icon-circle" aria-hidden="true"><i class="ph-bold ph-arrow-up-right"></i></span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: BOARDROOM-READY 1-PAGE EXECUTIVE PILOT BRIEF (Printable to PDF!) -->
+  <div class="modal-backdrop" id="briefModal" role="dialog" aria-modal="true" aria-labelledby="briefModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="briefModalTitle">Non Nocere / SharpSurgeon 2026-2027 Executive Pilot Brief</h3>
+        <div class="no-print" style="display: flex; align-items: center; gap: 10px;">
+          <button type="button" class="btn btn-primary btn-nav" id="printBriefBtn">
+            <span>Print / Save as PDF</span>
+            <span class="btn-icon-circle" aria-hidden="true"><i class="ph-bold ph-printer"></i></span>
+          </button>
+          <button type="button" class="icon-close-btn" id="closeBriefModal" aria-label="Close brief">
+            <i class="ph-bold ph-x"></i>
+          </button>
+        </div>
+      </div>
+      <div class="modal-body brief-sheet">
+        <div class="brief-grid">
+          <div class="brief-block">
+            <h4>1. Platform Summary</h4>
+            <p>
+              SharpSurgeon by Non Nocere GmbH (Berlin / Istanbul / Dubai DWTC) converts real anonymized patient CT/DICOM scans into interactive, multi-user VR bio-skills rehearsal on standalone Meta Quest 3 & 3S headsets.
+            </p>
+          </div>
+          <div class="brief-block">
+            <h4>2. Peer-Reviewed Clinical Proof</h4>
+            <ul>
+              <li><strong>OJMN (2024):</strong> Spine surgery VR training reduced resident academic stress from 30.50% to 13.92%.</li>
+              <li><strong>KSSTA / PMC12310088 (2025):</strong> Cited for pelvis and calcaneal orthopaedic trauma VR modules.</li>
+              <li><strong>KOL Endorsements:</strong> Leaders at AO Spine, HELIOS, Sunnybrook, NYU Langone, and Göttingen UMG.</li>
+            </ul>
+          </div>
+          <div class="brief-block">
+            <h4>3. Fixed-Price Commercial Entry Options</h4>
+            <ul>
+              <li><strong>WHX Dubai / Congress Package (€4,500-€8,500):</strong> 2-4 pre-loaded Quest headsets, custom brand splash, local DWTC delivery (Jan 25-28, 2027), 100% upfront PO.</li>
+              <li><strong>30-Day Bio-Skills Pilot (€7,500-€12,000):</strong> Up to 5 concurrent headsets (unlimited trainees), 2 modules or 1 custom DICOM case, 90-min onboarding, ROI summary. 15% Q4 discount until Dec 23.</li>
+            </ul>
+          </div>
+          <div class="brief-block">
+            <h4>4. 14-Day Rollout & Compliance</h4>
+            <ul>
+              <li><strong>Days 1-4:</strong> Module & anonymized DICOM selection + splash branding.</li>
+              <li><strong>Days 5-10:</strong> Headset configuration & carry-on dispatch (or local Berlin/DWTC handover).</li>
+              <li><strong>Days 11-14:</strong> 90-minute faculty/rep onboarding & live session launch.</li>
+              <li><strong>Legal Scope:</strong> Non-diagnostic training & education software (no MDR/FDA clinical device tender required).</li>
+            </ul>
+          </div>
+        </div>
+        <div style="font-size: 12.5px; color: var(--nn-ink-muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+          <span>Contact: hello@nonnocere.de / +49 151 4250 7072</span>
+          <span>Non Nocere GmbH (Mehringdamm 61, Berlin) / Starcamp Global FZE (DWTC, Dubai)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // 1. Scroll-reveal via IntersectionObserver (zero scroll event listener)
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in-view');
+              io.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.12 });
+        document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+      } else {
+        document.querySelectorAll('.reveal').forEach((el) => el.classList.add('in-view'));
+      }
+
+      // 2. Dismiss top announcement bar
+      const bar = document.getElementById('announcementBar');
+      document.getElementById('closeBar').addEventListener('click', () => {
+        bar.style.display = 'none';
+      });
+
+      // 3. Package selection -> pre-fill dropdown & smooth scroll
+      const packageSelect = document.getElementById('packageTrack');
+      const fullNameInput = document.getElementById('fullName');
+      document.querySelectorAll('[data-preset]').forEach((el) => {
+        el.addEventListener('click', (e) => {
+          const preset = el.getAttribute('data-preset');
+          if (packageSelect && preset) packageSelect.value = preset;
+          if (el.tagName === 'BUTTON') {
+            e.preventDefault();
+            document.getElementById('scope-form').scrollIntoView({ behavior: 'smooth' });
+            setTimeout(() => fullNameInput.focus(), 450);
+          }
+        });
+      });
+
+      // 4. Optional form context drawer
+      const toggleNoteBtn = document.getElementById('toggleNoteBtn');
+      const optionalDrawer = document.getElementById('optionalDrawer');
+      const toggleNoteIcon = document.getElementById('toggleNoteIcon');
+      toggleNoteBtn.addEventListener('click', () => {
+        const open = optionalDrawer.classList.toggle('open');
+        toggleNoteIcon.className = open ? 'ph-bold ph-minus-circle' : 'ph-bold ph-plus-circle';
+        if (open) document.getElementById('scopeNotes').focus();
+      });
+
+      // 5. Interactive Workshop & Travel Savings Calculator
+      const workshopSlider = document.getElementById('workshopSlider');
+      const tripSlider = document.getElementById('tripSlider');
+      const workshopValLabel = document.getElementById('workshopValLabel');
+      const tripValLabel = document.getElementById('tripValLabel');
+      const currentSpendOut = document.getElementById('currentSpendOut');
+      const annualSavingsOut = document.getElementById('annualSavingsOut');
+      const paybackNote = document.getElementById('paybackNote');
+      let latestRoiSummary = '';
+
+      function fmtEUR(n) {
+        return '€' + Math.round(n).toLocaleString('en-US');
+      }
+
+      function updateRoi() {
+        const w = parseInt(workshopSlider.value, 10);
+        const t = parseInt(tripSlider.value, 10);
+        const totalPhysical = (w * 18000) + (t * 1300);
+        const savings = totalPhysical * 0.35;
+        workshopValLabel.textContent = w + (w === 1 ? ' event (€18k avg)' : ' events (€18k avg)');
+        tripValLabel.textContent = t + ' days (€1.3k/day)';
+        currentSpendOut.textContent = fmtEUR(totalPhysical);
+        annualSavingsOut.textContent = fmtEUR(savings);
+        const eqTrips = Math.max(2, Math.round(8500 / 1300));
+        paybackNote.textContent =
+          'At ' + fmtEUR(totalPhysical) + '/yr physical spend, shifting 35% of prep and follow-up to SharpSurgeon saves ~' +
+          fmtEUR(savings) + '/yr. A €8,500 pilot equals ~' + eqTrips + ' specialist travel days.';
+        latestRoiSummary = 'ROI Estimate: ' + w + ' workshops/yr + ' + t + ' specialist travel days/yr (' + fmtEUR(totalPhysical) + ' spend -> est. ' + fmtEUR(savings) + ' annual VR savings).';
+      }
+      workshopSlider.addEventListener('input', updateRoi);
+      tripSlider.addEventListener('input', updateRoi);
+      updateRoi();
+
+      document.getElementById('attachRoiBtn').addEventListener('click', () => {
+        optionalDrawer.classList.add('open');
+        toggleNoteIcon.className = 'ph-bold ph-minus-circle';
+        const notes = document.getElementById('scopeNotes');
+        notes.value = latestRoiSummary;
+        document.getElementById('scope-form').scrollIntoView({ behavior: 'smooth' });
+        setTimeout(() => fullNameInput.focus(), 450);
+      });
+
+      // 6. Dynamic Upcoming Business Day Slots for 15-Min Walkthrough
+      const slotGrid = document.getElementById('slotGrid');
+      const calBookBtn = document.getElementById('calBookBtn');
+      const calBookLabel = document.getElementById('calBookLabel');
+      const slotTimes = [
+        { cet: '10:00 CET', sub: '13:00 Dubai GST' },
+        { cet: '14:30 CET', sub: '17:30 Dubai GST' },
+        { cet: '11:00 CET', sub: '13:00 Istanbul TRT' },
+        { cet: '16:00 CET', sub: '10:00 New York EST' }
+      ];
+
+      function buildUpcomingSlots() {
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const cursor = new Date();
+        let added = 0;
+        slotGrid.innerHTML = '';
+
+        while (added < 4) {
+          cursor.setDate(cursor.getDate() + 1);
+          const dow = cursor.getDay();
+          if (dow === 0 || dow === 6) continue;
+          const label = days[dow] + ', ' + months[cursor.getMonth()] + ' ' + cursor.getDate() + ' - ' + slotTimes[added].cet;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'slot-btn' + (added === 0 ? ' selected' : '');
+          btn.setAttribute('data-slot', label);
+          btn.innerHTML = '<span class="slot-day">' + label + '</span><span class="slot-tz">' + slotTimes[added].sub + '</span>';
+          btn.addEventListener('click', () => {
+            slotGrid.querySelectorAll('.slot-btn').forEach((b) => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            setSelectedSlot(label);
+          });
+          slotGrid.appendChild(btn);
+          if (added === 0) setSelectedSlot(label);
+          added++;
+        }
+      }
+
+      function setSelectedSlot(label) {
+        calBookLabel.textContent = 'Hold ' + label;
+        calBookBtn.href = 'mailto:hello@nonnocere.de?subject=' + encodeURIComponent('15-Min SharpSurgeon Live Walkthrough (' + label + ')');
+      }
+      buildUpcomingSlots();
+
+      // 7. Modals: Workflow Walkthrough & Printable 1-Page Executive Brief
+      const wfModal = document.getElementById('workflowModal');
+      const briefModal = document.getElementById('briefModal');
+      const openWf = () => wfModal.classList.add('open');
+      const closeWf = () => wfModal.classList.remove('open');
+      const openBrief = () => briefModal.classList.add('open');
+      const closeBrief = () => briefModal.classList.remove('open');
+
+      document.getElementById('openWorkflowBtn').addEventListener('click', openWf);
+      document.getElementById('heroStageCard').addEventListener('click', openWf);
+      document.getElementById('heroStageCard').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWf(); }
+      });
+      document.getElementById('closeWfModal').addEventListener('click', closeWf);
+      document.getElementById('wfModalCta').addEventListener('click', closeWf);
+
+      document.querySelectorAll('.step-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.step-tab').forEach((t) => t.classList.remove('active'));
+          tab.classList.add('active');
+          document.getElementById('wfStepImg').src = tab.getAttribute('data-img');
+        });
+      });
+
+      document.getElementById('openBriefModalBtn').addEventListener('click', openBrief);
+      document.getElementById('successOpenBriefBtn').addEventListener('click', openBrief);
+      document.getElementById('closeBriefModal').addEventListener('click', closeBrief);
+      document.getElementById('printBriefBtn').addEventListener('click', () => window.print());
+
+      [wfModal, briefModal].forEach((m) => {
+        m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('open'); });
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { closeWf(); closeBrief(); }
+      });
+
+      // 8. 4-Field Form Validation & Webhook Integration
+      const form = document.getElementById('pilotScopeForm');
+      const successBox = document.getElementById('formSuccess');
+      const successSummary = document.getElementById('successSummary');
+      const submitBtn = document.getElementById('submitBtn');
+      const WEBHOOK_URL = ''; // Connect Hetzner n8n / Attio / HubSpot webhook endpoint here
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('fullName');
+        const email = document.getElementById('workEmail');
+        const company = document.getElementById('company');
+        const track = document.getElementById('packageTrack');
+        const notes = document.getElementById('scopeNotes');
+
+        let valid = true;
+        const check = (el, errId, bad) => {
+          el.classList.toggle('invalid', bad);
+          document.getElementById(errId).classList.toggle('visible', bad);
+          if (bad) valid = false;
+        };
+
+        check(name, 'errName', name.value.trim().length < 2);
+        check(email, 'errEmail', !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()));
+        check(company, 'errCompany', company.value.trim().length < 2);
+        if (!valid) return;
+
+        submitBtn.disabled = true;
+        const payload = {
+          fullName: name.value.trim(),
+          workEmail: email.value.trim(),
+          company: company.value.trim(),
+          packageTrack: track.value,
+          notes: notes.value.trim(),
+          lang: document.documentElement.lang,
+          submittedAt: new Date().toISOString()
+        };
+
+        if (WEBHOOK_URL) {
+          try {
+            await fetch(WEBHOOK_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+          } catch (err) {
+            console.warn('Webhook error:', err);
+          }
+        }
+
+        form.style.display = 'none';
+        successSummary.textContent =
+          'Thank you, ' + payload.fullName + '. Your request for "' + payload.packageTrack + '" (' +
+          payload.company + ') is confirmed. Our team will send your tailored 1-page scope and fixed quote to ' +
+          payload.workEmail + ' within 1 business day.';
+        successBox.classList.add('visible');
+        submitBtn.disabled = false;
+      });
+
+      document.getElementById('resetFormBtn').addEventListener('click', () => {
+        form.reset();
+        form.style.display = 'block';
+        successBox.classList.remove('visible');
+      });
+
+      // 9. Complete Trilingual Dictionary (EN / DE / TR)
+      const dict = {
+        en: {
+          barText: 'Exhibiting at WHX Dubai (Jan 25-28, 2027)? Local Quest VR booth setups from our DWTC office, plus 15% off 2026 budget locks until Dec 23.',
+          barCta: 'Reserve a Dubai slot',
+          navWorkflow: 'Workflow',
+          navProof: 'Clinical Proof',
+          navPackages: 'Packages & ROI',
+          navWhx: 'WHX Dubai',
+          primaryCta: 'Request Pilot Scope',
+          secondaryCta: 'Explore 4-Step Workflow',
+          heroEyebrow: 'DICOM-TO-VR BIO-SKILLS LAB',
+          heroTitle: 'Turn real patient DICOM scans into a <span>portable VR surgical lab.</span>',
+          heroSub: 'Built for orthopaedic, trauma, and spine teams. Deploy standalone Meta Quest rehearsal in days without cadaver freight or specialist travel bottlenecks.',
+          stageTitle: 'Pelvis, Calcaneus & Spine Rehearsal Walkthrough',
+          stageSub: 'Preview the full CT-to-Quest workflow right in your browser',
+          stageBadge: '4 STEPS',
+          m1Title: 'Resident procedural stress reduced by more than half',
+          m1Cite: 'Open Journal of Modern Neurosurgery (2024 spine training study)',
+          m2Title: 'Peer-reviewed orthopaedic trauma XR validation',
+          m2Cite: 'Knee Surgery, Sports Traumatology, Arthroscopy (2025)',
+          m3Value: '2 Visits',
+          m3Title: 'Typical pilot payback vs. field specialist travel',
+          m3Cite: 'Replaces recurring sawbone shipping, wet-lab rental, and flights',
+          wfTitle: 'From raw patient CT scan to repeatable surgical readiness',
+          wfSub: 'SharpSurgeon bridges the gap between passive 3D viewers and expensive physical cadaver labs, giving MedEd teams and commercial field reps hands-on procedural fluency anywhere.',
+          b1Title: 'Patient-specific CT & DICOM reconstruction',
+          b1Copy: 'Convert real anonymized patient CT datasets into segmented, manipulable 3D bone anatomy with axial slice superposition, millimeter measurement, and paintable landmarks.',
+          b2Title: 'Active fracture reduction & spine rehearsal',
+          b2Copy: 'Go beyond passive viewing. Surgeons and sales reps practice fracture fragment reduction, pedicle screw orientation, and step-by-step implant sequences before stepping into an OR.',
+          b3Title: 'Live multi-user virtual bio-skills classroom',
+          b3Copy: 'Connect proctors in Berlin, Istanbul, or Toronto with surgical fellows or regional distributor reps inside one shared virtual room with live voice, pointers, and presentation boards.',
+          b4Title: 'Entire bio-skills lab in one carry-on flight case',
+          b4Copy: 'Runs natively on standalone Meta Quest 3 and 3S headsets without tethered PCs or base stations. Hand-carry three stations to any congress booth, surgeon dinner, or hospital demo.',
+          kolTitle: 'Trusted by spine and trauma education chairs',
+          kolSub: 'Built alongside clinical leaders across Germany, Canada, Türkiye, and the United States to ensure surgical realism meets commercial training speed.',
+          collabLabel: 'Additional clinical & commercial partners:',
+          pkgTitle: 'Fixed-price entry packages under discretionary PO limits',
+          pkgSub: 'Skip 12-month procurement tenders. Start with a single congress showcase or a 30-day pilot priced per concurrent headset, never per named surgeon seat.',
+          p1Badge: 'EVENT READY IN 7 DAYS',
+          p1Title: 'WHX Dubai & Congress Showcase',
+          p1Terms: 'Single-event PO / 100% upfront',
+          p1Desc: 'Turn your congress stand into an interactive trauma or spine lab that holds surgeons for 5+ minutes.',
+          p1Btn: 'Scope Congress Package',
+          p2Badge: 'RECOMMENDED / 15% OFF UNTIL DEC 23',
+          p2Title: '30-Day Virtual Bio-Skills Pilot',
+          p2Terms: 'Invoice Dec 2026, deploy Q1 2027 / 50-50 split',
+          p2Desc: 'Validate SharpSurgeon across your MedEd faculty and field sales team with full pilot credit toward annual rollout.',
+          p3Badge: 'OEM & DISTRIBUTOR SCALE',
+          p3Title: 'Annual & Channel License',
+          p3Price: 'Custom Quote',
+          p3Terms: 'Multi-module library + channel margin',
+          p3Desc: 'For MedTech OEMs scaling global launches and regional implant distributors differentiating every hospital visit.',
+          p3Btn: 'Scope Annual License',
+          calcTitle: 'Estimate your annual workshop & specialist travel savings',
+          calcSub: 'Adjust your current sawbone/cadaver workshop volume and field Application Specialist travel days to benchmark pilot payback.',
+          calcLabelWorkshops: 'Physical sawbone / cadaver workshops per year',
+          calcLabelTrips: 'Field Application Specialist travel days per year',
+          calcCurrentCost: 'Est. physical training spend',
+          calcSavings: '35% VR shift annual savings',
+          calcAttachBtn: 'Attach this ROI estimate to my scope request',
+          formTitle: 'Get your tailored 1-page pilot scope',
+          formSla: 'Four fields, zero mandatory phone number. You receive a 1-page fixed quote and module plan within 1 business day. No forced sales calls.',
+          lblName: 'Full name *',
+          lblEmail: 'Work email *',
+          lblCompany: 'Company, distributor, or hospital *',
+          lblTrack: 'Target package or upcoming congress *',
+          optToggle: 'Add target specialty, DICOM case, or event date (optional)',
+          lblNotes: 'Optional context',
+          privacyNote: 'GDPR-compliant handling by Non Nocere GmbH (Berlin). Never shared with third parties.',
+          bookTitle: 'Prefer a live 15-minute DICOM-to-VR walkthrough?',
+          bookSub: 'Select an upcoming slot to watch our clinical engineering team segment a patient CT scan into standalone Quest rehearsal live.',
+          whxTitle: 'WHX Dubai (Jan 25-28, 2027) Local Hub',
+          whxCopy: 'Our UAE entity (Starcamp Global FZE) is located inside DWTC The Offices One, Office 01.03. Book a 15-minute headset drop-off at your stand or visit our office steps from the halls.',
+          briefTitle: '1-Page Executive Pilot Brief',
+          briefSub: 'Modules, clinical citations, PO pricing, and 14-day deployment plan for internal budget approval.',
+          briefBtn: 'View & Print PDF'
+        },
+        de: {
+          barText: 'Aussteller auf der WHX Dubai (25.-28. Jan. 2027)? Standalone-Quest-Setups direkt aus unserem DWTC-Büro + 15 % Q4-Budget-Vorteil bis 23. Dez.',
+          barCta: 'Dubai-Slot reservieren',
+          navWorkflow: 'Workflow',
+          navProof: 'Klinische Evidenz',
+          navPackages: 'Pakete & ROI',
+          navWhx: 'WHX Dubai',
+          primaryCta: 'Pilot-Scope anfordern',
+          secondaryCta: '4-Schritte-Workflow ansehen',
+          heroEyebrow: 'DICOM-ZU-VR BIO-SKILLS-LABOR',
+          heroTitle: 'Echte Patienten-DICOM-Scans als <span>portables VR-Chirurgielabor.</span>',
+          heroSub: 'Entwickelt für Orthopädie-, Trauma- und Wirbelsäulen-Teams. Standalone-Meta-Quest-Training in wenigen Tagen ohne Kadaver-Fracht oder Reisekosten.',
+          stageTitle: 'Becken-, Kalkaneus- & Wirbelsäulen-Training',
+          stageSub: 'Kompletter CT-zu-Quest-Ablauf direkt im Browser ansehen',
+          stageBadge: '4 SCHRITTE',
+          m1Title: 'Akademischer Stress bei Assistenzärzten mehr als halbiert',
+          m1Cite: 'Open Journal of Modern Neurosurgery (Wirbelsäulen-Studie 2024)',
+          m2Title: 'Peer-reviewed validierte Orthopädie-Trauma-Module',
+          m2Cite: 'Knee Surgery, Sports Traumatology, Arthroscopy (2025)',
+          m3Value: '2 Reisen',
+          m3Title: 'Amortisation im Vergleich zu Applikationsspezialisten-Einsätzen',
+          m3Cite: 'Ersetzt wiederkehrenden Sawbone-Versand, Labor-Miete und Flüge',
+          wfTitle: 'Vom Patienten-CT zum reproduzierbaren OP-Training',
+          wfSub: 'SharpSurgeon schließt die Lücke zwischen passiven 3D-Viewern und teuren Kadaverlaboren für Medical-Education-Teams und den MedTech-Außendienst.',
+          b1Title: 'Patientenspezifische CT- & DICOM-Rekonstruktion',
+          b1Copy: 'Anonymisierte Patienten-CTs werden zu segmentierten 3D-Knochenmodellen mit Schichtüberlagerung, Millimeter-Messung und markierbaren Landmarken.',
+          b2Title: 'Aktive Frakturreposition & Wirbelsäulen-Training',
+          b2Copy: 'Mehr als reine Visualisierung: Chirurgen und Außendienst üben Fragmentreposition, Pedikelschrauben-Winkel und Implantat-Schritte vor dem OP.',
+          b3Title: 'Multi-User Remote-Bio-Skills-Klassenraum',
+          b3Copy: 'Verbinden Sie Instruktoren in Berlin, Istanbul oder Toronto live mit Ärzten und Vertriebsteams im selben virtuellen OP-Raum.',
+          b4Title: 'Komplettes Bio-Skills-Labor im Handgepäck-Koffer',
+          b4Copy: 'Läuft autark auf Meta Quest 3 und 3S ohne PC-Verkabelung. Drei komplette Trainingsstationen passen in ein einziges Flightcase.',
+          kolTitle: 'Empfohlen von führenden Wirbelsäulen- und Traumachirurgen',
+          kolSub: 'Entwickelt mit klinischen Meinungsbildnern in Deutschland, Kanada, der Türkei und den USA für höchste chirurgische Präzision.',
+          collabLabel: 'Weitere klinische & kommerzielle Partner:',
+          pkgTitle: 'Festpreis-Pakete unterhalb klassischer Ausschreibungsgrenzen',
+          pkgSub: 'Starten Sie ohne langwierige Klinik-Ausschreibung mit einem Messe-Paket oder 30-Tage-Piloten pro Headset statt pro Einzellizenz.',
+          p1Badge: 'EINSATZBEREIT IN 7 TAGEN',
+          p1Title: 'WHX Dubai & Kongress-Showcase',
+          p1Terms: 'Einzel-Event-PO / 100 % Vorkasse',
+          p1Desc: 'Verwandeln Sie Ihren Messestand in ein interaktives Trauma- und Spine-Labor mit hoher Verweildauer.',
+          p1Btn: 'Kongress-Paket anfragen',
+          p2Badge: 'EMPFOHLEN / 15 % VORTEIL BIS 23. DEZ.',
+          p2Title: '30-Tage Virtual Bio-Skills Pilot',
+          p2Terms: 'Rechnung Dez. 2026, Start Q1 2027 / 50-50 Split',
+          p2Desc: 'Testen Sie SharpSurgeon mit Ihrem MedEd-Team und Außendienst inklusive Anrechnung auf die Jahreslizenz.',
+          p3Badge: 'OEM & HÄNDLER-SKALIERUNG',
+          p3Title: 'Jahres- & Distributionslizenz',
+          p3Price: 'Individuell',
+          p3Terms: 'Multi-Modul-Bibliothek + Händlermarge',
+          p3Desc: 'Für MedTech-Hersteller bei globalen Produkteinführungen und regionale Implantat-Distributoren.',
+          p3Btn: 'Jahreslizenz anfragen',
+          calcTitle: 'Jährliches Workshop- & Reisekosten-Einsparpotenzial berechnen',
+          calcSub: 'Passen Sie Ihre jährlichen Sawbone-/Kadaver-Workshops und Spezialisten-Reisetage an.',
+          calcLabelWorkshops: 'Physische Sawbone-/Kadaver-Workshops pro Jahr',
+          calcLabelTrips: 'Reisetage Applikationsspezialisten pro Jahr',
+          calcCurrentCost: 'Aktuelles physisches Trainingsbudget',
+          calcSavings: 'Jährliche Ersparnis (35 % VR-Anteil)',
+          calcAttachBtn: 'ROI-Berechnung an meine Anfrage anhängen',
+          formTitle: '1-seitigen Festpreis-Pilot-Scope anfordern',
+          formSla: 'Vier Pflichtfelder, keine Telefonnummer erforderlich. Sie erhalten innerhalb von 1 Werktag Ihren 1-seitigen Scope & Festpreis.',
+          lblName: 'Vor- und Nachname *',
+          lblEmail: 'Geschäftliche E-Mail *',
+          lblCompany: 'Unternehmen, Händler oder Klinik *',
+          lblTrack: 'Gewünschtes Paket oder Kongress *',
+          optToggle: 'Fachbereich, DICOM-Fall oder Wunschdatum ergänzen (optional)',
+          lblNotes: 'Optionaler Kontext',
+          privacyNote: 'DSGVO-konforme Verarbeitung durch die Non Nocere GmbH (Berlin). Keine Weitergabe an Dritte.',
+          bookTitle: 'Lieber direkt ein 15-Minuten Live-Walkthrough?',
+          bookSub: 'Wählen Sie einen Termin für eine Live-Demonstration vom CT-Scan bis zum Meta-Quest-Training.',
+          whxTitle: 'WHX Dubai (25.-28. Jan. 2027) Lokales DWTC-Büro',
+          whxCopy: 'Unsere Gesellschaft Starcamp Global FZE sitzt direkt im DWTC (The Offices One, 01.03). Headset-Übergabe direkt an Ihrem Stand.',
+          briefTitle: '1-seitiges Executive Pilot Brief',
+          briefSub: 'Module, Studiendaten, Preise und 14-Tage-Rolloutplan als druckfertige Übersicht für Ihre Budgetfreigabe.',
+          briefBtn: 'Ansehen & als PDF drucken'
+        },
+        tr: {
+          barText: 'WHX Dubai (25-28 Ocak 2027) katılımcısı mısınız? DWTC ofisimizden elden teslim VR stant kurulumu + 23 Aralık öncesi %15 yıl sonu bütçe avantajı.',
+          barCta: 'Dubai slotu ayırtın',
+          navWorkflow: 'İş Akışı',
+          navProof: 'Klinik Kanıt',
+          navPackages: 'Paketler & ROI',
+          navWhx: 'WHX Dubai',
+          primaryCta: 'Pilot Kapsamı İste',
+          secondaryCta: '4 Adımlı İş Akışını İncele',
+          heroEyebrow: 'DICOM-DAN-VR CERRAHİ BIO-SKILLS LAB',
+          heroTitle: 'Gerçek hasta DICOM taramalarını <span>taşınabilir VR cerrahi laboratuvarına</span> dönüştürün.',
+          heroSub: 'Ortopedi, travma ve omurga ekipleri için geliştirildi. Kadavra lojistiği veya uzman seyahat maliyeti olmadan birkaç günde standalone Meta Quest eğitimi başlatın.',
+          stageTitle: 'Pelvis, Kalkaneus ve Omurga Cerrahi Pratiği',
+          stageSub: 'CT taramasından Quest gözlüğe tüm akışı tarayıcıda inceleyin',
+          stageBadge: '4 ADIM',
+          m1Title: 'Asistan cerrahi stres skorunda yarıdan fazla düşüş',
+          m1Cite: 'Open Journal of Modern Neurosurgery (2024 omurga eğitimi çalışması)',
+          m2Title: 'Hakemli ortopedik travma XR literatür doğrulaması',
+          m2Cite: 'Knee Surgery, Sports Traumatology, Arthroscopy (2025)',
+          m3Value: '2 Ziyaret',
+          m3Title: 'Saha aplikasyon uzmanı seyahatine kıyasla geri dönüş',
+          m3Cite: 'Sawbone kargo, laboratuvar kiralama ve uçuş masraflarını azaltır',
+          wfTitle: 'Ham hasta BT görüntüsünden tekrarlanabilir cerrahi hazırlığa',
+          wfSub: 'SharpSurgeon pasif 3D görüntüleyiciler ile yüksek maliyetli kadavra laboratuvarları arasındaki boşluğu kapatır; MedEd ve satış ekiplerine her yerde pratik imkanı sunar.',
+          b1Title: 'Hastaya özel BT & DICOM 3D rekonstrüksiyon',
+          b1Copy: 'Anonim hasta BT serilerini kesit süperpozisyonu, milimetrik ölçüm ve işaretlenebilir anatomik noktalarla segmentli 3D kemik modellerine dönüştürün.',
+          b2Title: 'Aktif kırık redüksiyonu ve omurga pratiği',
+          b2Copy: 'Sadece izlemekle kalmayın; cerrahlar ve saha ekipleri ameliyathaneye girmeden önce kırık redüksiyonu, pedikül vidası açısı ve implant adımlarını uygular.',
+          b3Title: 'Çok kullanıcılı canlı sanal bio-skills sınıfı',
+          b3Copy: 'Berlin, İstanbul veya Toronto daki eğitmenleri dünyanın herhangi bir yerindeki cerrah ve distribütör ekipleriyle aynı sanal ameliyathanede buluşturun.',
+          b4Title: 'Tek kabin boy çantada eksiksiz bio-skills laboratuvarı',
+          b4Copy: 'Bilgisayar bağlantısı gerektirmeden standalone Meta Quest 3 ve 3S üzerinde çalışır. Üç tam istasyonu tek çantayla kongre standına veya hastane demosuna götürün.',
+          kolTitle: 'Omurga ve travma eğitim liderlerinin referansıyla',
+          kolSub: 'Almanya, Kanada, Türkiye ve ABD deki klinik liderlerle birlikte cerrahi gerçekçilik ve hızlı saha kurulumu için geliştirildi.',
+          collabLabel: 'Diğer klinik ve ticari iş ortaklarımız:',
+          pkgTitle: 'İhale gerektirmeyen sabit fiyatlı giriş paketleri',
+          pkgSub: 'Uzun hastane satın alma süreçlerine takılmayın. Kullanıcı başı ücret olmadan, cihaz kapasitesi bazlı 30 günlük pilot veya kongre paketiyle başlayın.',
+          p1Badge: '7 GÜNDE FUARA HAZIR',
+          p1Title: 'WHX Dubai & Kongre Paketi',
+          p1Terms: 'Tek etkinlik PO / %100 peşin',
+          p1Desc: 'Kongre standınızı cerrahları 5+ dakika tutan interaktif bir travma ve omurga laboratuvarına çevirin.',
+          p1Btn: 'Kongre Paketi İste',
+          p2Badge: 'ÖNERİLEN / 23 ARALIK ÖNCESİ %15 İNDİRİM',
+          p2Title: '30 Günlük Sanal Bio-Skills Pilotu',
+          p2Terms: 'Aralık 2026 fatura, Q1 2027 kurulum / 50-50 ödeme',
+          p2Desc: 'Yıllık lisansa geçmeden önce MedEd ve saha satış ekibinizle gerçek vakalar üzerinde doğrulayın.',
+          p3Badge: 'OEM & DİSTRİBÜTÖR ÖLÇEĞİ',
+          p3Title: 'Yıllık & Distribütör Lisansı',
+          p3Price: 'Özel Teklif',
+          p3Terms: 'Çoklu modül kütüphanesi + kanal marjı',
+          p3Desc: 'Global ürün lansmanı yapan MedTech üreticileri ve bölgesel ortopedi/omurga distribütörleri için.',
+          p3Btn: 'Yıllık Lisans İste',
+          calcTitle: 'Yıllık workshop ve uzman seyahat tasarrufunuzu hesaplayın',
+          calcSub: 'Mevcut fiziksel sawbone/kadavra atölye sayınızı ve saha uzmanı seyahat günlerinizi kaydırarak pilot geri dönüşünü görün.',
+          calcLabelWorkshops: 'Yıllık fiziksel sawbone / kadavra atölye sayısı',
+          calcLabelTrips: 'Yıllık saha aplikasyon uzmanı seyahat günü',
+          calcCurrentCost: 'Tahmini fiziksel eğitim maliyeti',
+          calcSavings: '%35 VR dönüşümü yıllık tasarruf',
+          calcAttachBtn: 'Bu ROI hesabını kapsam talebime ekle',
+          formTitle: '1 sayfalık sabit fiyatlı pilot kapsamınızı alın',
+          formSla: 'Sadece dört alan, telefon numarası zorunlu değil. 1 iş günü içinde 1 sayfalık kapsam ve sabit fiyat teklifi gönderiyoruz.',
+          lblName: 'Ad Soyad *',
+          lblEmail: 'İş e-postası *',
+          lblCompany: 'Şirket, distribütör veya hastane *',
+          lblTrack: 'Hedef paket veya yaklaşan fuar *',
+          optToggle: 'Uzmanlık alanı, DICOM vakası veya etkinlik tarihi ekle (opsiyonel)',
+          lblNotes: 'Opsiyonel not',
+          privacyNote: 'Non Nocere GmbH (Berlin) güvencesiyle GDPR uyumlu işlenir, üçüncü taraflarla paylaşılmaz.',
+          bookTitle: '15 dakikalık canlı DICOM-VR demosu ister misiniz?',
+          bookSub: 'Klinik mühendislik ekibimizin gerçek bir BT taramasını canlı olarak Quest pratiğine dönüştürmesini izlemek için gün seçin.',
+          whxTitle: 'WHX Dubai (25-28 Ocak 2027) Yerel DWTC Ofisi',
+          whxCopy: 'BAE şirketimiz Starcamp Global FZE doğrudan DWTC The Offices One (01.03) içindedir. Kargo/gümrük olmadan standınıza cihaz teslimatı.',
+          briefTitle: '1 Sayfalık Yönetici Pilot Özeti',
+          briefSub: 'Bütçe onayı için modüller, klinik yayınlar, sabit fiyatlar ve 14 günlük kurulum planı.',
+          briefBtn: 'İncele & PDF Yazdır'
+        }
+      };
+
+      document.querySelectorAll('.lang-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const lang = btn.getAttribute('data-lang');
+          document.querySelectorAll('.lang-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          document.documentElement.lang = lang;
+          const t = dict[lang];
+          document.querySelectorAll('[data-i18n]').forEach((el) => {
+            const k = el.getAttribute('data-i18n');
+            if (!t[k]) return;
+            if (k === 'heroTitle') {
+              el.innerHTML = t[k];
+            } else {
+              el.textContent = t[k];
+            }
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
