@@ -2265,7 +2265,7 @@
           <!-- Card 1: Live 15-Min Walkthrough (Dynamic Upcoming Business Days) -->
           <div class="bezel-shell reveal">
             <div class="bezel-core side-card-core">
-              <h3 data-i18n="bookTitle">Prefer a live 15-minute DICOM-to-VR walkthrough?</h3>
+              <h3 data-i18n="bookTitle">Prefer a live 30-minute DICOM-to-VR walkthrough?</h3>
               <p data-i18n="bookSub">
                 Select an upcoming slot to watch our clinical engineering team segment a patient CT scan into standalone Quest rehearsal live.
               </p>
@@ -2273,13 +2273,13 @@
               <div class="slot-grid" id="slotGrid"></div>
               <a
                 id="calBookBtn"
-                href="https://cal.com/tolga-oral/sharpsurgeon-15min"
+                href="https://cal.com/tolga-oral/sharpsurgeon-demo"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="btn btn-secondary btn-full"
               >
                 <i class="ph-bold ph-calendar-check"></i>
-                <span id="calBookLabel">Request Selected 15-Min Slot</span>
+                <span id="calBookLabel">Book Selected 30-Min Slot</span>
               </a>
             </div>
           </div>
@@ -2612,7 +2612,7 @@
 
       function setSelectedSlot(label) {
         calBookLabel.textContent = 'Book ' + label;
-        calBookBtn.href = 'https://cal.com/tolga-oral/sharpsurgeon-15min?utm_source=nonnocere-pilot&utm_medium=landing_page&notes=' + encodeURIComponent('Preferred slot: ' + label);
+        calBookBtn.href = 'https://cal.com/tolga-oral/sharpsurgeon-demo?utm_source=nonnocere-pilot&utm_medium=landing_page&notes=' + encodeURIComponent('Preferred slot: ' + label);
       }
       buildUpcomingSlots();
 
@@ -2787,7 +2787,7 @@
           optToggle: 'Add target specialty, DICOM case, or event date (optional)',
           lblNotes: 'Optional context',
           privacyNote: 'GDPR-compliant handling by Non Nocere GmbH (Berlin). Never shared with third parties.',
-          bookTitle: 'Prefer a live 15-minute DICOM-to-VR walkthrough?',
+          bookTitle: 'Prefer a live 30-minute DICOM-to-VR walkthrough?',
           bookSub: 'Select an upcoming slot to watch our clinical engineering team segment a patient CT scan into standalone Quest rehearsal live.',
           whxTitle: 'Berlin HQ & European On-Site Demos',
           whxCopy: 'Non Nocere GmbH operates from Mehringdamm 61, Berlin with R&D in Istanbul. Book a 15-minute live remote walkthrough or an in-person Quest demo across DACH & Europe.',
@@ -2863,7 +2863,7 @@
           optToggle: 'Fachbereich, DICOM-Fall oder Wunschdatum ergänzen (optional)',
           lblNotes: 'Optionaler Kontext',
           privacyNote: 'DSGVO-konforme Verarbeitung durch die Non Nocere GmbH (Berlin). Keine Weitergabe an Dritte.',
-          bookTitle: 'Lieber direkt ein 15-Minuten Live-Walkthrough?',
+          bookTitle: 'Lieber direkt ein 30-Minuten Live-Walkthrough?',
           bookSub: 'Wählen Sie einen Termin für eine Live-Demonstration vom CT-Scan bis zum Meta-Quest-Training.',
           whxTitle: 'Berlin HQ & Vor-Ort-Demos in DACH/EU',
           whxCopy: 'Non Nocere GmbH sitzt am Mehringdamm 61 in Berlin (F&E in Istanbul). Buchen Sie ein 15-Minuten Live-Walkthrough oder eine Quest-Demo in DACH & Europa.',
@@ -2939,7 +2939,7 @@
           optToggle: 'Uzmanlık alanı, DICOM vakası veya etkinlik tarihi ekle (opsiyonel)',
           lblNotes: 'Opsiyonel not',
           privacyNote: 'Non Nocere GmbH (Berlin) güvencesiyle GDPR uyumlu işlenir, üçüncü taraflarla paylaşılmaz.',
-          bookTitle: '15 dakikalık canlı DICOM-VR demosu ister misiniz?',
+          bookTitle: '30 dakikalık canlı DICOM-VR demosu ister misiniz?',
           bookSub: 'Klinik mühendislik ekibimizin gerçek bir BT taramasını canlı olarak Quest pratiğine dönüştürmesini izlemek için gün seçin.',
           whxTitle: 'Berlin Merkez Ofis & Avrupa Demosu',
           whxCopy: 'Non Nocere GmbH Berlin (Mehringdamm 61) ve İstanbul Ar-Ge ekibimizle DACH ve Avrupa genelinde canlı demo veya yüz yüze Quest kurulumu sunuyoruz.',
